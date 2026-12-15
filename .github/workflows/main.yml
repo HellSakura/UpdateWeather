@@ -20,7 +20,8 @@
 # 仅新建并推送 v主版本.次版本.修订号 格式的数字标签才会正式发布。
 # Windows x64、macOS arm64 和 macOS x64 并行运行离线测试、打包、启动自检和 ZIP 检查。
 # 无需提供天气凭据、私钥或连接设备。三个构建均成功后，release 任务使用内置 GITHUB_TOKEN
-# 创建 GitHub Release，附上三份 ZIP、SHA256SUMS.txt 和自动生成的发行说明。
+# 创建 GitHub Release，附上三份 ZIP 和 SHA256SUMS.txt。
+# 在打标签前提交 .github/release-notes/<标签>.md 可指定更新日志，缺省时由 GitHub 自动生成。
 
 name: Weather Desk
 
@@ -103,6 +104,10 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/release-notes
       - uses: actions/download-artifact@v7
         with:
           pattern: WeatherDesk-*
@@ -118,6 +123,11 @@ jobs:
             unzip -tq "$file"
           done
           sha256sum "${files[@]}" > SHA256SUMS.txt
+          notes="../.github/release-notes/$GITHUB_REF_NAME.md"
+          options=(--generate-notes)
+          if [[ -s "$notes" ]]; then
+            options=(--notes-file "$notes")
+          fi
           gh release create "$GITHUB_REF_NAME" "${files[@]}" SHA256SUMS.txt \
-            --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes \
+            --repo "$GITHUB_REPOSITORY" --verify-tag "${options[@]}" \
             --title "Weather Desk $GITHUB_REF_NAME"
