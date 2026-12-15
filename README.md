@@ -2,7 +2,7 @@
 
 <h1 align="center">Weather Desk</h1>
 
-<p align="center">为瀚文 HW-75 的 <strong>128 × 296 黑白墨水屏</strong> 设计一张自己的桌面卡片。</p>
+<p align="center">适用于瀚文 HW-75 <strong>128 × 296 黑白墨水屏</strong>的桌面卡片编辑器与推送工具。</p>
 
 <p align="center">
   <a href="https://github.com/HellSakura/UpdateWeather/releases/latest"><img alt="最新发行版" src="https://img.shields.io/github/v/release/HellSakura/UpdateWeather?style=flat-square&amp;logo=github"></a>
@@ -13,96 +13,111 @@
 
 <p align="center">
   <a href="https://github.com/HellSakura/UpdateWeather/releases">下载发行版</a> ·
-  <a href="#第一次使用">第一次使用</a> ·
+  <a href="#快速上手">快速上手</a> ·
   <a href="docs/roadmap.md">后续计划</a>
 </p>
 
 ![昼夜模板的三种信息栏，依次为三日预报、月历和备忘](docs/periods.png)
 
-## 下载与启动
+## 安装
 
-在 [Releases](https://github.com/HellSakura/UpdateWeather/releases) 中找到以 `WeatherDesk-` 开头的压缩包，按下表选择适合电脑的版本。桌面版已包含运行环境，无需另装 Python。若只看到 `UpdateWeather.zip`，该版本使用的是早期脚本。
+前往 [Releases](https://github.com/HellSakura/UpdateWeather/releases) 下载对应平台的 `WeatherDesk-` 压缩包（桌面版已内置运行环境，无需单独安装 Python）：
 
-| 电脑 | 文件名后缀 | 启动方式 |
+| 系统平台 | 文件名后缀 | 运行方式 |
 | --- | --- | --- |
-| Windows x64 | `windows-x64.zip` | 完整解压后打开 `WeatherDesk/WeatherDesk.exe` |
-| Mac · Apple 芯片 | `macos-arm64.zip` | 解压后将 `WeatherDesk.app` 移到「应用程序」 |
-| Mac · Intel | `macos-x64.zip` | 解压后将 `WeatherDesk.app` 移到「应用程序」 |
+| Windows (x64) | `windows-x64.zip` | 完整解压后运行 `WeatherDesk/WeatherDesk.exe` |
+| macOS (Apple Silicon) | `macos-arm64.zip` | 解压后将 `WeatherDesk.app` 拖入「应用程序」 |
+| macOS (Intel) | `macos-x64.zip` | 解压后将 `WeatherDesk.app` 拖入「应用程序」 |
 
-macOS 版尚未经过 Apple 开发者发布签名和公证。校验下载文件时，在 macOS 终端运行 `shasum -a 256 文件名.zip`，或在 Windows PowerShell 运行 `Get-FileHash 文件名.zip`，将结果与同一发行版的 `SHA256SUMS.txt` 对照。
+> **说明**：macOS 版本暂未经过 Apple 开发者签名与公证，首次打开如遇系统拦截，请在「系统设置 → 隐私与安全性」中允许运行。
+>
+> **文件校验**：对比同一发行版下的 `SHA256SUMS.txt` 校验完整性：
+> - macOS：`shasum -a 256 文件名.zip`
+> - Windows PowerShell：`Get-FileHash 文件名.zip`
 
-## 第一次使用
+## 快速上手
 
 ![编辑器与图层属性](docs/editor.png)
 
-1. **选择起点。** 在经典天气模板上编辑，或从「模板」菜单选择「空白画布」。点击左上角的「添加」，插入文字、图片、日期、时钟或天气组件。
-2. **调整位置。** 拖动图层移动，拖动四角缩放。靠近画布中线时会自动吸附，按住 Alt 或 Option 可暂时关闭吸附。方向键每次移动 1 像素，按住 Shift 每次移动 10 像素。
-3. **微调属性。** 在右侧输入坐标和尺寸，设置水平对齐、宽高比锁定、显示条件和反色。
-4. **整理图层。** 左侧列表中越靠上的图层，显示时越靠前。文字和天气图案的白底透明，图片和反色区域会覆盖下方内容。图层重叠时，可直接在列表中选中它们。
-5. **保存布局。** 点击「保存布局」，下次启动和定时推送都会使用这份布局。
-6. **导出作品。** 从右上角「…」菜单导出原尺寸黑白 PNG，或导出可继续编辑的 JSON。JSON 内嵌处理后的图片，不含天气密钥。
+1. **新建画布**：选择内置的「经典天气」模板，或通过顶部「模板 → 空白画布」从零开始。点击左上角「添加」插入文字、图片、日期、时钟或天气组件。
+2. **定位与缩放**：拖动图层调整位置，拖拽四角控制点进行缩放。靠近画布中线时默认触发吸附，按住 `Alt`（macOS 为 `Option`）可临时禁用吸附；使用方向键可按 `1 px` 微调，配合 `Shift` 键可按 `10 px` 步进。
+3. **属性与渲染**：在右侧面板设置精确坐标、尺寸、水平对齐、宽高比锁定、显示条件及反色效果。
+4. **图层层级**：左侧图层列表按**自上而下**的优先级渲染。文字和天气图标默认透明背景，图片或开启反色的区域会遮挡下方图层。
+5. **导入与导出**：点击右上角「…」菜单，可导出原始分辨率（128 × 296）黑白 PNG，或导出包含内嵌图像数据的 `.json` 布局文件用于备份与分享（导出文件不包含任何 API 密钥或私钥信息）。
 
-## 昼夜模板
-
-打开「模板 → 昼夜」，拖动底部滑块预览一天中不同时间的画面。实况天气和湿度保留最近一次获取的数值。预览时可以导出 PNG，手动推送前请先点击「回到现在」。定时推送不受预览时间影响。
+### 昼夜模板
 
 ![昼夜模板](docs/day-night.png)
 
-在画布上方选择「固定 06–18 时」「日出日落」或「预报 07–19 时」。天气数据提供城市时区时，应用按当地时间切换。选择「日出日落」但缺少日出或日落时间时，应用改用固定时段。
+通过「模板 → 昼夜」加载动态模板，拖动底部滑块可预览全天不同时段的界面状态（手动推送前请点击「回到现在」恢复实时状态，定时推送不受预览滑块影响）。
 
-| 时段 | 大图标 | 小图标 |
-| --- | --- | --- |
-| 凌晨 | 当前实况 | 今早 |
-| 白天 | 今天白天 | 今晚 |
-| 夜间 | 今晚 | 明早 |
+- **昼夜切换策略**：在画布上方选择「固定 06–18 时」「日出日落」或「预报 07–19 时」。若天气接口返回了目标城市时区，程序将按当地时间为准；选择「日出日落」但缺少日出日落数据时，自动回退至固定时段切换。
 
-- **移动编组。** 在「设置移动编组」中为多个图层填写同一个组名，即可一起移动。清空组名可解除编组。
-- **日期布局。** 若旧版「日期」编组仍包含年、月、日和星期四层，可选「模板 → 仅替换日期四宫格」，保留其他图层。
-- **底部信息栏。** 可切换从今天开始的三日预报、像素月历或备忘。备忘内容随布局一起导出。
-- **动态文字。** 在自定义文字或备忘里点「插入动态字段」，例如用 `{city} {weather} {temp_now}°` 显示城市、天气和气温。
-- **显示条件。** 每个图层可按昼夜、星期、时段或天气设置一项条件。指定时段包含起点、不含终点，支持跨午夜。起止相同代表全天。
+  | 时段 | 大图标数据源 | 小图标数据源 |
+  | --- | --- | --- |
+  | 凌晨 | 当前实况 | 今早预报 |
+  | 白天 | 今天白天 | 今晚预报 |
+  | 夜间 | 今晚预报 | 明早预报 |
 
-## 像素字体
+- **高级排版功能**：
+  - **移动编组**：在「设置移动编组」中为多个图层指定相同组名即可联动拖拽；清空组名解除编组。
+  - **底部信息栏**：支持切换从当天起算的三日预报、像素月历或自定义备忘（备忘文本随布局一并导出）。
+  - **动态字段**：在自定义文字或备忘中点击「插入动态字段」，支持变量占位符（如 `{city} {weather} {temp_now}°`）。
+  - **显示条件**：支持按昼夜、星期、特定时段或天气状况控制图层显隐。时段区间为左闭右开 `[起, 止)` 且支持跨午夜，起止时间一致代表全天显示。
 
-选中白天天气、夜间天气、自定义文字或时钟后，可在右侧选择 [缝合像素](https://github.com/TakWolf/fusion-pixel-font) 10 px 或 [方舟像素](https://github.com/TakWolf/ark-pixel-font) 12 px。天气描述会居中排版，长文本自动换行。如果当前字体缺字，而另一套字体能完整显示整段文字，应用会自动切换字体。
+### 字体渲染规则
 
-## JWT 认证与推送设置
+内置 [缝合像素 (Fusion Pixel)](https://github.com/TakWolf/fusion-pixel-font) 10 px 与 [方舟像素 (Ark Pixel)](https://github.com/TakWolf/ark-pixel-font) 12 px 两套字体。渲染时若当前字体存在缺字，且另一套字体能完整覆盖整段文本，程序将自动回退至另一套字体。
+
+## 配置天气与推送
 
 ![天气与后台设置](docs/settings.png)
 
-仅使用日期、时钟、静态文字和图片时，可以直接推送。需要天气数据时，先按[和风天气认证指南](https://dev.qweather.com/docs/configuration/authentication/)创建 JWT 凭据，再完成以下设置。
+若卡片仅包含日期、时钟、静态文字或图片，可直接连接设备推送。如需接入实时天气与预报，请先参考[和风天气认证指南](https://qweather.com)生成 Ed25519 密钥对并创建凭据：
 
-1. 打开「天气与设备 → 设置」，填写专属 API Host、开发者 ID、项目 ID 和 JWT 凭据 ID。
-2. 选择与已上传公钥配对的 Ed25519 私钥文件。应用支持未加密的 PEM 文件。
-3. 在「位置」中输入城市名、城市代码或 `经度,纬度`。保存后点击「获取天气」，核对城市。遇到重名城市时，可以改用城市代码或坐标。
+1. 打开「天气与设备 → 设置」，填入专属 **API Host**、**开发者 ID**、**项目 ID** 与 **JWT 凭据 ID**。
+2. 选择与已上传公钥配对的 **Ed25519 私钥文件**（仅支持未加密的 `.pem` 格式）。
+3. 在「位置」栏填写城市名称、城市 ID 或 `经度,纬度` 坐标。保存后点击「获取天气」确认匹配结果；若存在重名城市，建议改用城市 ID 或经纬度。
 
-应用在本机签发有效期为 5 分钟的 JWT。输入城市名或代码时，应用通过 GeoAPI 获取首个匹配地点的坐标，再查询天气实况和逐日预报。直接输入坐标会跳过地点查询。
+> **鉴权与查询机制**：程序在本地动态签发有效期 5 分钟的 JWT。输入城市名或 ID 时，将通过 GeoAPI 检索首个匹配地点的经纬度后再拉取实况与逐日预报；直接填写经纬度坐标可跳过地理编码查询。
 
-| 推送方式 | 使用的布局 | 何时刷新 |
+### 推送模式说明
+
+| 推送模式 | 生效布局 | 触发时机与刷新逻辑 |
 | --- | --- | --- |
-| 推送到屏幕 | 当前画布，包含未保存的修改 | 点击后立即推送。示例天气仅供预览 |
-| 开启定时推送 | 最近保存的布局 | 默认每 30 分钟，可设为 1 至 1440 分钟 |
+| **推送到屏幕** | 当前画布（含未保存修改） | 点击后立即下发（注：画布中的示例天气仅作排版预览） |
+| **定时推送** | 最近一次保存的布局 | 默认每 30 分钟刷新（可设 `1`–`1440` 分钟），首次推送于一个周期后执行 |
 
-首次常规定时推送在一个间隔后执行。应用还会每分钟检查时段和定时显示条件。发生变化时会额外刷新并重新计时。获取天气失败或没有可见内容时，屏幕保留原画面。
+- **条件触发刷新**：后台每 1 分钟轮询一次时段与显示条件，当条件状态发生变更时会触发额外刷新并重置定时周期。
+- **异常处理**：网络请求失败、接口报错或当前无任何可见图层时，设备屏幕将保持原有画面不变。
 
-设置和布局分别保存在 `settings.json` 和 `layout.json` 中。应用只记录私钥的文件路径，导出的布局不包含私钥或令牌。迁移旧设置时会保留位置和主机，忽略旧 API Key。
+### 本地数据目录
 
-- Windows 使用 `%APPDATA%\WeatherDesk`
-- macOS 使用 `~/Library/Application Support/WeatherDesk`
+配置文件与布局默认保存在以下目录（仅 `settings.json` 记录私钥路径，导出的布局不含私钥路径或令牌。从旧版本迁移时会自动保留位置与 Host 设置，并忽略废弃的 API Key）：
 
-## 从源码运行
+- **Windows**：`%APPDATA%\WeatherDesk` (`settings.json` / `layout.json`)
+- **macOS**：`~/Library/Application Support/WeatherDesk` (`settings.json` / `layout.json`)
 
-推荐使用 Python 3.11。在项目根目录执行 `python -m venv .venv`。Windows PowerShell 使用 `.\.venv\Scripts\Activate.ps1` 激活环境，macOS 使用 `source .venv/bin/activate`。然后运行以下命令。
+## 本地开发与构建
+
+环境要求 **Python 3.11**。在项目根目录创建并激活虚拟环境后安装依赖：
 
 ```sh
+python -m venv .venv
+
+# Windows (PowerShell)
+.\.venv\Scripts\Activate.ps1
+
+# macOS / Linux
+source .venv/bin/activate
+
 python -m pip install -r requirements.txt
 python main.py
 ```
 
-旧脚本仍使用原有认证方式。运行旧脚本时，请单独创建虚拟环境并安装 `requirements-legacy.txt`，避免两个 HID 库的同名模块冲突。
+- **旧版脚本兼容**：仓库内保留的早期脚本仍使用旧版认证方式。如需运行，请单独新建虚拟环境并安装 `requirements-legacy.txt`，避免两个 HID 依赖库的同名模块产生冲突。
+- **图标生成**：应用图标与菜单栏图标的 SVG 源文件位于 `design/` 目录（[weather-desk.svg](design/weather-desk.svg)、[menu.svg](design/menu.svg)），修改后可执行 `python design/build_icons.py` 重新生成图标资源及[深浅背景预览图](docs/logo.png)。
 
-[应用图标](design/weather-desk.svg)和[菜单栏图标](design/menu.svg)的矢量原稿保存在 `design`。运行 `python design/build_icons.py` 可重新生成图标和[深浅背景预览](docs/logo.png)。
+## 开源许可
 
-## 许可
-
-项目采用 [MIT 许可](LICENSE)。随应用分发的两套字体分别附有 [Fusion Pixel 许可](img/Fusion-Pixel-LICENSE-OFL.txt) 和 [Ark Pixel 许可](img/Ark-Pixel-OFL.txt)。
+本项目基于 [MIT License](LICENSE) 开源。随发行版分发的字体文件分别遵循 [Fusion Pixel 许可](img/Fusion-Pixel-LICENSE-OFL.txt) 与 [Ark Pixel 许可](img/Ark-Pixel-OFL.txt)。
