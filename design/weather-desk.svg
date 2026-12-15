@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="sky" x1="0.25" y1="0" x2="0.7" y2="1">
+      <stop stop-color="#54CEFF"/>
+      <stop offset="0.53" stop-color="#2888FB"/>
+      <stop offset="1" stop-color="#3C46DE"/>
+    </linearGradient>
+    <linearGradient id="warmth" x1="0.32" y1="0" x2="0.65" y2="1">
+      <stop stop-color="#FFF697"/>
+      <stop offset=".54" stop-color="#FFD037"/>
+      <stop offset="1" stop-color="#FF821D"/>
+    </linearGradient>
+    <linearGradient id="mist" x1=".45" y1=".05" x2=".6" y2="1">
+      <stop stop-color="#FFFFFF" stop-opacity=".96"/>
+      <stop offset=".56" stop-color="#F8FEFF" stop-opacity=".82"/>
+      <stop offset=".9" stop-color="#D9F3FF" stop-opacity=".71"/>
+      <stop offset="1" stop-color="#E6FCFF" stop-opacity=".84"/>
+    </linearGradient>
+    <linearGradient id="edge" x1=".28" y1="0" x2=".72" y2="1">
+      <stop stop-color="#FFFFFF" stop-opacity=".94"/>
+      <stop offset=".53" stop-color="#FFFFFF" stop-opacity=".14"/>
+      <stop offset="1" stop-color="#C8F5FF" stop-opacity=".68"/>
+    </linearGradient>
+    <radialGradient id="reflection" cx=".22" cy=".04" r=".95">
+      <stop stop-color="#D9FBFF" stop-opacity=".44"/>
+      <stop offset="1" stop-color="#D9FBFF" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="shade">
+      <stop stop-color="#0721A0" stop-opacity=".47"/>
+      <stop offset="1" stop-color="#0721A0" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect id="background" width="1024" height="1024" fill="url(#sky)"/>
+  <rect width="1024" height="1024" fill="url(#reflection)"/>
+  <circle id="sun" cx="344" cy="347" r="179" fill="url(#warmth)" stroke="url(#edge)" stroke-width="9"/>
+  <ellipse cx="524" cy="762" rx="460" ry="173" fill="url(#shade)"/>
+  <path id="cloud" fill="url(#mist)" stroke="url(#edge)" stroke-width="10" d="M310 803C203 803 127 725 127 623C127 529 196 452 293 442C335 438 352 412 375 384C418 328 479 302 555 302C679 302 778 399 782 521C850 537 897 595 897 660C897 741 835 803 750 803Z"/>
+  <g id="face" fill="#122A66">
+    <rect x="354" y="526" width="62" height="96" rx="19"/>
+    <rect x="608" y="526" width="62" height="96" rx="19"/>
+    <path d="M454 635 C481 678 543 678 570 635" fill="none" stroke="#122A66" stroke-width="39" stroke-linecap="round"/>
+  </g>
+</svg>

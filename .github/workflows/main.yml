@@ -1,64 +1,99 @@
-name: Build
+name: Weather Desk
 
 on:
   push:
     tags:
-    - 'v*'
+      - 'v[0-9]+.[0-9]+.[0-9]+'
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   build:
-    runs-on: windows-latest
+    name: Build ${{ matrix.target }}
+    if: github.event_name == 'workflow_dispatch' || (github.event.created && !github.event.deleted)
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-2025
+            target: windows-x64
+            arch: x64
+          - os: macos-15
+            target: macos-arm64
+            arch: arm64
+          - os: macos-15-intel
+            target: macos-x64
+            arch: x64
+    env:
+      QT_QPA_PLATFORM: offscreen
+      PYTHONUTF8: '1'
+      ARCHIVE: WeatherDesk-${{ github.event_name == 'push' && github.ref_name || format('preview-{0}', github.run_number) }}-${{ matrix.target }}.zip
     steps:
-    - name: Checkout code
-      uses: actions/checkout@v4
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+          architecture: ${{ matrix.arch }}
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt "pyinstaller>=6.15,<7"
+      - name: Run offline tests
+        run: python -m unittest discover -s tests -v
+      - name: Build desktop app
+        run: python -m PyInstaller --noconfirm WeatherDesk.spec
+      - name: Test and archive macOS app
+        if: runner.os == 'macOS'
+        run: |
+          dist/WeatherDesk.app/Contents/MacOS/WeatherDesk --smoke-test
+          ditto -c -k --sequesterRsrc --keepParent dist/WeatherDesk.app "$ARCHIVE"
+          unzip -tq "$ARCHIVE"
+      - name: Test and archive Windows app
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $test = Start-Process -FilePath dist/WeatherDesk/WeatherDesk.exe -ArgumentList '--smoke-test' -PassThru -Wait
+          if ($test.ExitCode -ne 0) { exit $test.ExitCode }
+          python -m zipfile -c "$env:ARCHIVE" dist/WeatherDesk
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m zipfile -t "$env:ARCHIVE"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: WeatherDesk-${{ matrix.target }}
+          path: ${{ env.ARCHIVE }}
+          if-no-files-found: error
+          compression-level: 0
 
-    - name: Set up Python
-      uses: actions/setup-python@v5
-      with:
-        python-version: 3.10.10
-
-    - name: Install dependencies
-      run: |
-        python -m pip install --upgrade pip
-        pip install -r requirements.txt
-
-    - name: Build exe file
-      run: |
-        pip install pyinstaller
-        pyinstaller --onefile --noconsole UpdateWeather.py
-    - name: Copy files to package
-      run: |
-        mkdir -p UpdateWeather
-        cp dist/UpdateWeather.exe UpdateWeather/
-        cp config.ini UpdateWeather/
-        cp hidapi-win.zip UpdateWeather/
-        cp -r img/ UpdateWeather/
-        cp README.md UpdateWeather/
-
-    - name: Compress release files
-      run: |
-        7z a -tzip UpdateWeather.zip UpdateWeather
-
-    - name: Create release archive
-      uses: actions/upload-artifact@v4
-      with:
-        name: release
-        path: UpdateWeather.zip
-
-    - name: Create Release
-      uses: ncipollo/release-action@v1.14.0
-      with:
-        body: |
-          ${{ github.event.head_commit.message }}
-        draft: false
-        prerelease: false
-        token: ${{ secrets.GITHUB_TOKEN }}
-
-    - name: Upload release archive
-      uses: svenstaro/upload-release-action@v2
-      with:
-        repo_token: ${{ secrets.GITHUB_TOKEN }}
-        file: UpdateWeather.zip
-        asset_name: UpdateWeather.zip
-        tag: ${{ github.ref }}
+  release:
+    name: Publish tagged release
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: WeatherDesk-*
+          merge-multiple: true
+          path: packages
+      - name: Verify packages and publish
+        working-directory: packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          files=(WeatherDesk-"$GITHUB_REF_NAME"-{windows-x64,macos-arm64,macos-x64}.zip)
+          for file in "${files[@]}"; do
+            unzip -tq "$file"
+          done
+          sha256sum "${files[@]}" > SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" "${files[@]}" SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes \
+            --title "Weather Desk $GITHUB_REF_NAME"

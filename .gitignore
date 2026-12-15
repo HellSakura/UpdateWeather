@@ -3,3 +3,7 @@ output.png
 /build/
 /venv/
 /.idea/
+/.venv/
+__pycache__/
+/.uv-cache/
+*.pem
