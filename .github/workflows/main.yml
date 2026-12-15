@@ -2,7 +2,7 @@
 #
 # 本地构建
 # 在目标系统上激活 Python 3.11 虚拟环境，从仓库根目录依次运行
-#   python -m pip install -r requirements.txt "pyinstaller>=6.15,<7"
+#   python -m pip install --only-binary=cryptography -r requirements.txt "pyinstaller>=6.15,<7"
 #   python -m unittest discover -s tests -v
 #   python -m PyInstaller --noconfirm WeatherDesk.spec
 # Windows 请分发整个 dist/WeatherDesk/ 目录，macOS 请分发 dist/WeatherDesk.app。
@@ -41,8 +41,8 @@ jobs:
     if: >-
       github.event_name == 'workflow_dispatch' ||
       (github.ref_type == 'tag' && github.event.created && !github.event.deleted) ||
-      (github.ref == 'refs/heads/main' && github.event.before == '290be74291441a04d0b5dd52691a0f1ac80dc6f6' &&
-       github.event.head_commit.message == 'ci: rebuild v2.0.0 from its original release commit')
+      (github.ref == 'refs/heads/main' && github.event.before == '2d8593530bf1e0b792b5754a8955d5ebd42494cd' &&
+       github.event.head_commit.message == 'ci: isolate macOS cryptography wheels for v2.0.0')
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     strategy:
@@ -66,15 +66,31 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-          ref: ${{ github.event_name == 'push' && github.ref_type == 'branch' && github.event.before || github.sha }}
+          ref: ${{ github.event_name == 'push' && github.ref_type == 'branch' && '290be74291441a04d0b5dd52691a0f1ac80dc6f6' || github.sha }}
       - uses: actions/setup-python@v6
         with:
           python-version: '3.11'
           architecture: ${{ matrix.arch }}
           cache: pip
           cache-dependency-path: requirements.txt
+      - name: Isolate macOS build tools
+        if: runner.os == 'macOS'
+        run: |
+          python -m venv "$RUNNER_TEMP/desk-env"
+          echo "$RUNNER_TEMP/desk-env/bin" >> "$GITHUB_PATH"
       - name: Install dependencies
-        run: python -m pip install -r requirements.txt "pyinstaller>=6.15,<7"
+        run: python -m pip install --only-binary=cryptography -r requirements.txt "pyinstaller>=6.15,<7"
+      - name: Check macOS cryptography linkage
+        if: runner.os == 'macOS'
+        run: |
+          python - <<'PY'
+          import subprocess
+          from cryptography.hazmat.bindings import _rust
+          libs = subprocess.check_output(["otool", "-L", _rust.__file__], text=True)
+          print(libs)
+          if "libssl." in libs or "libcrypto." in libs:
+              raise SystemExit("::error::cryptography requires external OpenSSL libraries")
+          PY
       - name: Run offline tests
         run: python -m unittest discover -s tests -v
       - name: Build desktop app
@@ -122,6 +138,7 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+          ref: ${{ github.event_name == 'push' && github.ref_type == 'branch' && '290be74291441a04d0b5dd52691a0f1ac80dc6f6' || github.sha }}
           sparse-checkout: .github/release-notes
       - uses: actions/download-artifact@v7
         with:
