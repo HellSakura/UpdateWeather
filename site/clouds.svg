@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1500 900" fill="white">
+  <defs>
+    <path id="cloud" d="M0 72h16V56h32V40h16V24h16V8h64v16h16v16h32v16h32v16h16v16H0z"/>
+    <path id="glint" d="M12 0h6v12h12v6H18v12h-6V18H0v-6h12z"/>
+  </defs>
+  <use href="#cloud" x="-92" y="206" opacity=".69"/>
+  <use href="#cloud" x="626" y="115" opacity=".54"/>
+  <use href="#cloud" x="1320" y="100" opacity=".55"/>
+  <use href="#glint" x="648" y="310"/>
+  <use href="#glint" x="120" y="695"/>
+  <use href="#glint" x="1135" y="735"/>
+  <use href="#cloud" transform="translate(-128 681) scale(3.1)" opacity=".72"/>
+  <use href="#cloud" transform="translate(375 783) scale(1.6)" opacity=".52"/>
+  <use href="#cloud" transform="translate(758 816) scale(1.8)" opacity=".42"/>
+  <use href="#cloud" transform="translate(990 682) scale(3.6)" opacity=".7"/>
+</svg>

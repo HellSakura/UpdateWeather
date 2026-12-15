@@ -1,178 +1,118 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="zh-CN">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>UpdateWeather自定义图片</title>
-    
-    <style>
-        body {
-            background-color: #EAEAF1;
-            margin: 0;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            height: 100vh;
-        }
-
-        html, body {
-            width: 100%;
-            height: 100%;
-            overflow: hidden;
-        }
-
-        .white-box {
-            position: relative;
-            width: 256px;
-            height: 592px;
-            background-color: white;
-            box-shadow: 0 0 10px rgba(0, 0, 0, 0.5);
-            display: flex;
-            justify-content: space-between;
-            padding: 0;
-        }
-
-        .draggable-box {
-            width: 104px;
-            height: 104px;
-            border: 2px solid black;
-            cursor: grab;
-            user-select: none;
-            position: absolute;
-        }
-
-        .draggable-box:hover,
-        .draggable-box:focus {
-            background-color: #f0f0f0;
-        }
-
-        .draggable-box:active {
-            cursor: grabbing;
-            z-index: 2; /* 设置一个较高的 z-index 以确保元素在其他元素之上 */
-        }
-
-        .draggable-box:focus {
-            outline: none; /* 防止添加默认的蓝色边框 */
-        }
-
-        #info {
-            position: absolute;
-            top: 0;
-            right: 0;
-            padding: 10px;
-            background-color: #fff;
-            border: 1px solid #ddd;
-            box-shadow: 0 0 5px rgba(0, 0, 0, 0.3);
-        }
-    </style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#e6f5ff">
+  <title>Weather Desk · 瀚文 HW-75 墨水屏编辑器</title>
+  <meta name="description" content="用 Weather Desk 给瀚文 HW-75 墨水屏排版。自由摆放天气、日历和备忘，让画面随昼夜自动更新。适用于 Windows 与 macOS。">
+  <link rel="icon" href="site/icon.png">
+  <link rel="stylesheet" href="site/home.css">
+  <script defer src="site/home.js"></script>
 </head>
 <body>
-    <div class="white-box">
-        <div class="draggable-box" id="box1" tabindex="0" style="left: 320px; top: 0;"></div>
-        <div class="draggable-box" id="box2" tabindex="0" style="left: 520px; top: 0;"></div>
-    </div>
-
-    <div id="info"></div>
-
-    <script>
-        let isDragging = false;
-        let offsetX, offsetY;
-        const step = 2;
-        let draggedBox = null; // 新增一个变量来存储正在拖动的盒子
-
-        const whiteBox = document.querySelector('.white-box');
-        whiteBox.addEventListener('mousedown', handleMouseDown);
-        whiteBox.addEventListener('mouseenter', handleMouseEnter);
-
-        document.addEventListener('mousemove', handleMouseMove);
-        document.addEventListener('mouseup', handleMouseUp);
-        document.addEventListener('keydown', handleKeyDown);
-        document.addEventListener('click', handleDocumentClick);
-
-        function handleMouseDown(event) {
-            if (!event.target.classList.contains('draggable-box')) {
-                return;
-            }
-
-            event.target.focus();
-            isDragging = true;
-            offsetX = event.clientX - parseInt(window.getComputedStyle(event.target).left);
-            offsetY = event.clientY - parseInt(window.getComputedStyle(event.target).top);
-            draggedBox = event.target; // 在mousedown事件中设置正在拖动的盒子
-        }
-
-        function handleMouseEnter(event) {
-            if (!event.target.classList.contains('draggable-box')) {
-                return;
-            }
-
-            event.target.focus();
-        }
-
-        function handleMouseMove(event) {
-            if (isDragging) {
-                const left = event.clientX - offsetX;
-                const top = event.clientY - offsetY;
-
-                const currentX = Math.round(left);
-                const currentY = Math.round(top);
-
-                document.getElementById('info').textContent = `当前坐标: (${currentX}, ${currentY})`;
-
-                const adjustedLeft = Math.round(left / step) * step;
-                const adjustedTop = Math.round(top / step) * step;
-
-                draggedBox.style.left = adjustedLeft + 'px'; // 使用draggedBox代替event.target
-                draggedBox.style.top = adjustedTop + 'px';
-
-                draggedBox.style.right = 'auto';
-                draggedBox.style.bottom = 'auto';
-            }
-        }
-
-        function handleMouseUp() {
-            isDragging = false;
-            draggedBox = null; // 在mouseup事件中清除正在拖动的盒子
-        }
-
-        function handleKeyDown(event) {
-            if (document.activeElement.classList.contains('draggable-box')) {
-                let left = parseInt(document.activeElement.style.left) || 0;
-                let top = parseInt(document.activeElement.style.top) || 0;
-
-                switch (event.key) {
-                    case 'ArrowUp':
-                        top -= step;
-                        break;
-                    case 'ArrowDown':
-                        top += step;
-                        break;
-                    case 'ArrowLeft':
-                        left -= step;
-                        break;
-                    case 'ArrowRight':
-                        left += step;
-                        break;
-                }
-
-                const adjustedLeft = Math.round(left / step) * step;
-                const adjustedTop = Math.round(top / step) * step;
-
-                document.activeElement.style.left = adjustedLeft + 'px';
-                document.activeElement.style.top = adjustedTop + 'px';
-
-                document.activeElement.style.right = 'auto';
-                document.activeElement.style.bottom = 'auto';
-
-                document.getElementById('info').textContent = `当前坐标: (${adjustedLeft}, ${adjustedTop})`;
-            }
-        }
-
-        function handleDocumentClick(event) {
-            if (!event.target.classList.contains('draggable-box')) {
-                document.activeElement.blur();
-            }
-        }
-    </script>
+  <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="down" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
+    <symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></symbol>
+    <symbol id="moon" viewBox="0 0 24 24"><path d="M20.9 14A9 9 0 0 1 10 3.1 9 9 0 1 0 20.9 14Z"/></symbol>
+    <symbol id="github" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 .8a11.5 11.5 0 0 0-3.64 22.41c.57.1.78-.25.78-.55v-2.15c-3.2.69-3.87-1.37-3.87-1.37-.52-1.33-1.28-1.68-1.28-1.68-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.18 1.76 1.18 1.02 1.75 2.68 1.24 3.33.95.1-.74.4-1.25.73-1.54-2.55-.29-5.23-1.28-5.23-5.68 0-1.26.45-2.29 1.18-3.1-.12-.29-.51-1.46.12-3.05 0 0 .97-.31 3.16 1.18a11 11 0 0 1 5.76 0c2.2-1.49 3.16-1.18 3.16-1.18.63 1.59.24 2.76.12 3.05a4.47 4.47 0 0 1 1.18 3.1c0 4.41-2.69 5.38-5.25 5.67.41.36.78 1.06.78 2.14v3.18c0 .31.21.66.79.55A11.5 11.5 0 0 0 12 .8Z"/></symbol>
+  </svg>
+  <header>
+    <a class="brand" href="#top"><img src="site/icon.png" width="39" height="39" alt="">Weather Desk</a>
+    <button class="menu" aria-expanded="false" aria-controls="links" aria-label="导航菜单"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 8h16"/><path d="M4 16h16"/></svg></button>
+    <nav id="links" aria-label="主导航">
+      <a href="#editor">画布编辑</a><a href="#layouts">模板</a><a href="#faq">常见问题</a>
+      <a href="https://github.com/HellSakura/UpdateWeather/wiki">使用手册</a>
+      <a href="https://github.com/HellSakura/UpdateWeather"><svg aria-hidden="true"><use href="#github"/></svg>GitHub</a>
+    </nav>
+    <a class="pill dark small" href="#get">获取应用</a>
+  </header>
+  <main>
+    <section id="top" class="sky" data-phase="day">
+      <div class="clouds"></div>
+      <div class="hero">
+        <div class="copy">
+          <div class="device"><span></span>瀚文 HW-75 墨水屏编辑器</div>
+          <h1>把今天，<br>放在键盘上。</h1>
+          <p>天气、日历、随手记，自由排在一块墨水屏上。<br>用 Weather Desk 画好一次，往后自动更新。</p>
+          <div class="actions">
+            <a href="#get" class="pill dark"><svg aria-hidden="true"><use href="#down"/></svg>获取应用</a>
+            <a href="#layouts" class="pill light">看看模板<svg aria-hidden="true"><use href="#arrow"/></svg></a>
+          </div>
+          <div class="support">Windows · macOS <span></span> 免费开源</div>
+        </div>
+        <div class="stage">
+          <div class="scene">
+            <div class="board">
+              <img class="keys" width="1700" height="600" src="site/keyboard.webp" alt="瀚文 HW-75 键盘与左侧扩展模块插图" fetchpriority="high">
+              <img class="screen" data-period="day" src="site/day.png" alt="白天的墨水屏显示气温和三日预报" width="128" height="296">
+              <img class="screen" data-period="early" src="site/early.png" alt="凌晨的墨水屏显示实况天气和今早预报" width="128" height="296" aria-hidden="true">
+              <img class="screen" data-period="night" src="site/night.png" alt="夜间的墨水屏显示今晚天气和明早的备忘" width="128" height="296" aria-hidden="true">
+            </div>
+          </div>
+          <div class="time">
+            <div class="slider">
+              <button data-hour="9" aria-label="预览白天"><svg aria-hidden="true"><use href="#sun"/></svg></button>
+              <input type="range" min="0" max="1439" value="720" id="hour" aria-label="预览一天中的时间">
+              <button data-hour="21" aria-label="预览夜间"><svg aria-hidden="true"><use href="#moon"/></svg></button>
+              <output for="hour">12:00</output>
+            </div>
+            <div class="hint"><label for="hour">拖动时间，看看昼夜变化</label><button class="zoom" type="button">查看整机</button></div>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="section editor" id="editor">
+      <div>
+        <h2>每一格像素，<br>都由你安排。</h2>
+        <p>在 128 × 296 的画布上拖动组件，用方向键微调一像素。日期和星期编成一组，挪到哪儿都对齐。</p>
+        <p>试试切换模板，看看同一块屏幕能放下什么。</p>
+        <div class="switch" role="group" aria-label="编辑器预览">
+          <button aria-controls="editor-classic" aria-pressed="true">经典天气</button>
+          <button aria-controls="editor-cycle" aria-pressed="false">昼夜</button>
+        </div>
+      </div>
+      <figure>
+        <img id="editor-classic" src="docs/editor.png" decoding="async" loading="lazy" alt="经典天气模板的桌面编辑器预览">
+        <img id="editor-cycle" src="docs/day-night.png" decoding="async" loading="lazy" alt="昼夜模板的桌面编辑器预览" aria-hidden="true">
+      </figure>
+    </section>
+    <section id="layouts" class="templates">
+      <div class="section">
+        <h2>从内置模板开始。</h2>
+        <p>选「经典天气」或「昼夜」，再按自己的习惯调整组件。也可以从空白画布开始。</p>
+        <div class="gallery">
+          <article>
+            <div class="paper"><img loading="lazy" src="site/calendar.png" alt="日期、时钟、读书提醒和当月日历" width="128" height="296"></div>
+            <h3>桌面月历</h3><p>在信息栏里选「像素月历」，再写一句给自己的提醒。</p>
+          </article>
+          <article>
+            <div class="paper"><img loading="lazy" src="site/day.png" alt="白天的三日预报" width="128" height="296"><img loading="lazy" src="site/night.png" alt="夜间的备忘提醒" width="128" height="296"></div>
+            <h3>昼夜</h3><p>白天看三日预报，傍晚六点换成明早的提醒。</p>
+          </article>
+        </div>
+      </div>
+    </section>
+    <section class="section faq" id="faq">
+      <div><h2>常见问题</h2><a href="https://github.com/HellSakura/UpdateWeather/wiki">查看完整手册<svg aria-hidden="true"><use href="#arrow"/></svg></a></div>
+      <div class="questions">
+        <details><summary>支持哪款键盘？</summary><p>Weather Desk 适用于配备 128 × 296 黑白墨水屏和扩展固件的瀚文 HW-75。推送时请用 USB 数据线连接一台键盘。没有连接设备也可以排版和导出黑白 PNG。</p></details>
+        <details><summary>需要注册天气账号吗？</summary><p>日期、月历、文字和图片可以离线使用。实况天气和预报需要在本机配置和风天气 JWT 凭据。网页展示的是示例天气。</p><a href="https://github.com/HellSakura/UpdateWeather/wiki/和风天气设置">查看设置步骤</a></details>
+        <details><summary>关掉窗口，还能自动刷新吗？</summary><p>可以。先保存布局，再开启定时推送。收起窗口后程序继续在后台运行，默认每 30 分钟更新一次。完全退出应用后会停止推送。</p></details>
+        <details><summary>可以把我的布局分享给别人吗？</summary><p>在右上角「…」中选择「导出布局」。JSON 文件会保留图片和备忘文字，不包含天气凭据或私钥路径。分享前记得检查私人内容。</p></details>
+      </div>
+    </section>
+    <section class="get" id="get">
+      <img src="site/icon.png" alt="" width="88" height="88">
+      <h2>开始设计你的墨水屏。</h2>
+      <p>支持 Windows x64 和 macOS（Apple 芯片及 Intel）。<br>2.x 桌面包准备中，现可按指南从源码运行。</p>
+      <div class="actions">
+        <a class="pill dark" href="https://github.com/HellSakura/UpdateWeather/wiki/环境配置">安装指南<svg aria-hidden="true"><use href="#arrow"/></svg></a>
+        <a class="pill light" href="https://github.com/HellSakura/UpdateWeather/archive/refs/tags/v2.0.0.zip"><svg aria-hidden="true"><use href="#down"/></svg>下载 2.0 源码</a>
+      </div>
+    </section>
+  </main>
+  <footer><strong>Weather Desk</strong><a href="https://github.com/HellSakura/UpdateWeather/releases">发行记录</a><a href="https://github.com/HellSakura/UpdateWeather/issues">反馈问题</a><a href="https://github.com/HellSakura/UpdateWeather/blob/main/LICENSE">MIT</a></footer>
 </body>
 </html>
