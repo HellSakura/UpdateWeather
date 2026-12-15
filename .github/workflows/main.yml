@@ -1,3 +1,27 @@
+# 维护者指南
+#
+# 本地构建
+# 在目标系统上激活 Python 3.11 虚拟环境，从仓库根目录依次运行
+#   python -m pip install -r requirements.txt "pyinstaller>=6.15,<7"
+#   python -m unittest discover -s tests -v
+#   python -m PyInstaller --noconfirm WeatherDesk.spec
+# Windows 请分发整个 dist/WeatherDesk/ 目录，macOS 请分发 dist/WeatherDesk.app。
+#
+# 推送分支与试构建
+#   git push -u origin HEAD
+# 普通分支推送不会触发本工作流。默认分支上需要已有支持 workflow_dispatch 的工作流。
+# 在 Actions 中打开 main.yml 对应的工作流，点击 Run workflow，选择待测分支。
+# 手动构建只上传 Artifacts。解压后，预览包文件名包含 preview 和运行序号。
+#
+# 发布正式版本
+# 确认 HEAD 是待发布的提交，并包含本工作流。将下面两行中的 v2.0.0 换成未使用的版本号。
+#   git tag -a v2.0.0 -m "Weather Desk v2.0.0"
+#   git push origin refs/tags/v2.0.0
+# 仅新建并推送 v主版本.次版本.修订号 格式的数字标签才会正式发布。
+# Windows x64、macOS arm64 和 macOS x64 并行运行离线测试、打包、启动自检和 ZIP 检查。
+# 无需提供天气凭据、私钥或连接设备。三个构建均成功后，release 任务使用内置 GITHUB_TOKEN
+# 创建 GitHub Release，附上三份 ZIP、SHA256SUMS.txt 和自动生成的发行说明。
+
 name: Weather Desk
 
 on:
