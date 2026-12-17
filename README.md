@@ -95,10 +95,12 @@
 
 ### 本地数据目录
 
-配置文件与布局默认保存在以下目录（仅 `settings.json` 记录私钥路径，导出的布局不含私钥路径或令牌。从旧版本迁移时会自动保留位置与 Host 设置，并忽略废弃的 API Key）：
+Weather Desk 将设置保存在 `settings.json`，将布局保存在 `layout.json`。只有设置文件记录私钥路径，导出的布局不包含私钥路径或令牌。
 
-- **Windows**：`%APPDATA%\WeatherDesk` (`settings.json` / `layout.json`)
-- **macOS**：`~/Library/Application Support/WeatherDesk` (`settings.json` / `layout.json`)
+- **Windows** `%APPDATA%\WeatherDesk`
+- **macOS** `~/Library/Application Support/WeatherDesk`
+
+从 [UpdateWeather 1.x 归档版](https://github.com/HellSakura/UpdateWeather/tree/archive/main-2026-12-15) 迁移时，可在首次保存设置前将旧版 `config.ini` 放入上述目录。启动时若尚无 `settings.json`，应用会读取位置和 API Host，忽略旧 API Key。天气服务需重新配置 JWT 凭据。
 
 ## 本地开发与构建
 
@@ -117,7 +119,6 @@ python -m pip install -r requirements.txt
 python main.py
 ```
 
-- **旧版脚本兼容**：仓库内保留的早期脚本仍使用旧版认证方式。如需运行，请单独新建虚拟环境并安装 `requirements-legacy.txt`，避免两个 HID 依赖库的同名模块产生冲突。
 - **图标生成**：应用图标与菜单栏图标的 SVG 源文件位于 `design/` 目录（[weather-desk.svg](design/weather-desk.svg)、[menu.svg](design/menu.svg)），修改后可执行 `python design/build_icons.py` 重新生成图标资源及[深浅背景预览图](docs/logo.png)。
 
 ## 开源许可
