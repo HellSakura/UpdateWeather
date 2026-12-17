@@ -41,7 +41,11 @@ def clean_settings(data):
     minutes = data.get("minutes", 30)
     if type(minutes) is not int or not 1 <= minutes <= 1440:
         raise ValueError("推送间隔无效")
-    return dict(minutes=minutes, **{k: data.get(k, "").strip() for k in WEATHER_FIELDS})
+    launch = data.get("launch_at_login", False)
+    if type(launch) is not bool:
+        raise ValueError("登录启动设置无效")
+    return dict(minutes=minutes, launch_at_login=launch,
+                **{k: data.get(k, "").strip() for k in WEATHER_FIELDS})
 
 
 def settings(root):

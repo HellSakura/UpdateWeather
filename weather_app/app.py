@@ -7,19 +7,21 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from PySide6.QtCore import QObject, QTimer, Signal, Qt
-from PySide6.QtGui import QIcon, QPalette, QColor
+from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
     QApplication, QDialog, QDialogButtonBox, QFormLayout, QLineEdit, QMenu,
     QMessageBox, QSpinBox, QSystemTrayIcon, QFileDialog, QHBoxLayout, QPushButton, QFrame, QVBoxLayout,
+    QTabWidget, QScrollArea, QWidget,
 )
 
 from .device import send_image
 from .editor import Editor, label, needs_weather
 from .renderer import ASSETS, render_display
 from .storage import WEATHER_FIELDS, clean_settings, data_root, settings, save
-from .style import STYLE, MenuStyle, icon
+from .style import MenuStyle, Switch, set_appearance, set_symbol
 from .weather import fetch_weather
 from .dynamic import clock_now, schedule_key
+from .startup import set_startup
 
 
 def interval_controls(minutes):
@@ -174,17 +176,39 @@ class Desk(Editor):
 
     def configure(self):
         dialog = QDialog(self)
-        dialog.setWindowTitle("天气与后台设置")
+        dialog.setWindowTitle("设置")
         dialog.setObjectName("preferences")
-        dialog.setMinimumWidth(530)
+        dialog.setMinimumSize(590, 500)
         layout = QVBoxLayout(dialog)
-        layout.setContentsMargins(20, 20, 20, 16)
-        layout.setSpacing(14)
+        layout.setContentsMargins(16, 16, 16, 14)
+        layout.setSpacing(10)
 
-        def card(title):
+        tabs = QTabWidget()
+        tabs.setDocumentMode(True)
+        tabs.tabBar().setDrawBase(False)
+        layout.addWidget(tabs, 1)
+
+        def page(title):
+            scroll = QScrollArea()
+            scroll.setWidgetResizable(True)
+            scroll.setFrameShape(QFrame.NoFrame)
+            scroll.viewport().setAutoFillBackground(False)
+            contents = QWidget()
+            contents.setObjectName("settingsScrollContents")
+            column = QVBoxLayout(contents)
+            column.setContentsMargins(4, 12, 10, 12)
+            column.setSpacing(12)
+            scroll.setWidget(contents)
+            tabs.addTab(scroll, title)
+            return column
+
+        general = page("通用")
+        weather = page("天气与推送")
+
+        def card(parent, title):
             frame = QFrame()
             frame.setObjectName("card")
-            layout.addWidget(frame)
+            parent.addWidget(frame)
             rows = QFormLayout(frame)
             rows.setContentsMargins(18, 15, 18, 15)
             rows.setSpacing(10)
@@ -194,7 +218,20 @@ class Desk(Editor):
             return rows
 
         fields = {}
-        form = card("和风天气 · JWT 认证")
+        general.addStretch(1)
+        preferences = card(general, "启动与后台")
+        launch = Switch("登录时启动 Weather Desk")
+        launch.setObjectName("launchAtLogin")
+        launch.setAccessibleDescription("启用后，登录系统时启动应用并收起编辑器窗口")
+        launch.setEnabled(sys.platform in ("win32", "darwin"))
+        if not launch.isEnabled():
+            launch.setToolTip("登录启动目前支持 Windows 和 macOS")
+        launch.setChecked(self.config["launch_at_login"])
+        preferences.addRow(launch)
+        preferences.addRow(label("启动后可从菜单栏或系统托盘重新打开编辑器。", "hint"))
+        general.addStretch(1)
+
+        form = card(weather, "和风天气 · JWT 认证")
         for k, title, placeholder in (("api_host","API Host","和风天气控制台的专属域名"),
                                       ("developer_id","开发者 ID","控制台设置中以 Q 开头的 ID"),
                                       ("project_id","项目 ID","凭据所属的项目"),
@@ -220,7 +257,7 @@ class Desk(Editor):
         row.addWidget(choose)
         form.addRow("私钥文件", row)
         form.addRow(label("只保存私钥路径，每次获取天气时在本机签名。"))
-        delivery = card("定时推送")
+        delivery = card(weather, "定时推送")
         minutes = QSpinBox()
         minutes.setRange(1, 1440)
         minutes.setSuffix(" 分钟")
@@ -238,10 +275,19 @@ class Desk(Editor):
         if dialog.exec():
             config = {k:v.text().strip() for k,v in fields.items()}
             config["minutes"] = minutes.value()
+            config["launch_at_login"] = launch.isChecked()
+            startup_changed = config["launch_at_login"] != self.config["launch_at_login"]
             try:
+                if startup_changed:
+                    set_startup(config["launch_at_login"])
                 save(self.config_path, config)
             except OSError:
-                self.status.setText("无法写入天气设置")
+                if startup_changed:
+                    try:
+                        set_startup(self.config["launch_at_login"])
+                    except OSError:
+                        pass
+                self.status.setText("无法保存设置，请检查文件权限")
                 return
             self.cancel.set()
             self.config = config
@@ -259,7 +305,7 @@ class Desk(Editor):
         active = self.timer.isActive()
         title = "停止定时推送" if active else "开启定时推送"
         self.auto_button.setText(title)
-        self.auto_button.setIcon(icon("pause" if active else "play"))
+        set_symbol(self.auto_button, "pause" if active else "play")
         if self.tray:
             self.timer_action.setText(title)
         self.auto_info.setText(("运行中" if active else "已暂停") + f" · 每 {self.config['minutes']} 分钟\n定时推送使用已保存的布局")
@@ -361,17 +407,25 @@ class Desk(Editor):
             self.tray.setToolTip("Weather Desk · " + message)
 
 
+def apply_theme(app, scheme):
+    set_appearance(app, scheme)
+    for window in app.topLevelWidgets():
+        if isinstance(window, Editor):
+            window.update_theme()
+
+
 def application():
     app = QApplication.instance() or QApplication(sys.argv)
     app.setApplicationName("Weather Desk")
     app.setQuitOnLastWindowClosed(False)
     app.setStyle("Fusion")
-    palette = app.style().standardPalette()
-    palette.setColor(QPalette.Window, QColor("white"))
-    palette.setColor(QPalette.Base, QColor("white"))
-    palette.setColor(QPalette.Text, QColor("#1f293d"))
-    app.setPalette(palette)
-    app.setStyleSheet(STYLE)
+
+    hints = app.styleHints()
+    apply_theme(app, hints.colorScheme())
+    if not hasattr(app, "_weatherdesk_theme_listener"):
+        listener = lambda scheme: apply_theme(app, scheme)
+        hints.colorSchemeChanged.connect(listener, Qt.QueuedConnection)
+        app._weatherdesk_theme_listener = listener
     if not hasattr(app, "menu_style"):
         app.menu_style = MenuStyle(app)
         app.installEventFilter(app.menu_style)
@@ -401,5 +455,6 @@ def main():
             window.close()
             return
     window = Desk(data_root())
-    window.show()
+    if "--background" not in sys.argv or not window.tray or not window.tray.isVisible():
+        window.show()
     app.exec()

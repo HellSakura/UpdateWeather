@@ -1,5 +1,5 @@
-from PySide6.QtCore import QPointF, QRectF, Qt, Signal
-from PySide6.QtGui import QColor, QImage, QPainter, QPen, QPixmap
+from PySide6.QtCore import QEvent, QPointF, QRectF, Qt, Signal
+from PySide6.QtGui import QColor, QImage, QPainter, QPen, QPixmap, QPalette
 from PySide6.QtWidgets import QWidget
 
 from .renderer import HEIGHT, WIDTH, resize
@@ -39,11 +39,19 @@ class Canvas(QWidget):
         self.drag = None
         self.grid = False
         self.guides = []
+        self.update_tile()
+
+    def changeEvent(self, event):
+        super().changeEvent(event)
+        if event.type() == QEvent.PaletteChange:
+            self.update_tile()
+
+    def update_tile(self):
+        palette = self.palette()
         self.tile = QPixmap(16, 16)
-        self.tile.fill(QColor("#edf0f4"))
-        p = QPainter(self.tile)
-        p.fillRect(7, 7, 2, 2, QColor("#d7dbe3"))
-        p.end()
+        self.tile.fill(palette.color(QPalette.Window))
+        with QPainter(self.tile) as painter:
+            painter.fillRect(7, 7, 2, 2, palette.color(QPalette.AlternateBase))
 
     def geometry_px(self):
         scale = min((self.height()-62)/HEIGHT, (self.width()-64)/WIDTH)

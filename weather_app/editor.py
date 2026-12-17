@@ -2,7 +2,7 @@ from copy import deepcopy
 from pathlib import Path
 
 from PySide6.QtCore import Qt, QSize, Signal
-from PySide6.QtGui import QKeySequence, QShortcut, QIcon, QPixmap
+from PySide6.QtGui import QKeySequence, QShortcut, QIcon, QImage, QPixmap, QPalette
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QGridLayout, QLabel, QFrame, QPushButton,
     QListWidget, QListWidgetItem, QLineEdit, QSpinBox, QMenu, QFileDialog, QDialog, QDialogButtonBox,
@@ -12,7 +12,7 @@ from .canvas import Canvas, bitmap, move_group
 from .renderer import (ASSETS, CATALOG, SAMPLE, WIDTH, HEIGHT, layer, classic, constrain,
                        render_display, picture, FONTS, resize)
 from .storage import load_layout, save
-from .style import Choice, Switch, icon
+from .style import Choice, Switch, icon, set_symbol
 from .renderer import date_header, day_night
 from .dynamic import (DATES, METRICS, MODES, FORMATS, PANELS, RULES, clock_now,
                       requires_weather, shown, today_data, expand)
@@ -32,7 +32,7 @@ def button(text, action=None, symbol=None, tip=None, style=""):
     b.setCursor(Qt.PointingHandCursor)
     b.setFocusPolicy(Qt.TabFocus)
     if symbol:
-        b.setIcon(icon(symbol, "white" if style == "accent" else "#344158"))
+        set_symbol(b, symbol)
     if tip:
         b.setToolTip(tip)
         b.setAccessibleName(tip)
@@ -103,6 +103,26 @@ class Editor(QWidget):
         self.shortcuts()
         self.sync()
         self.status.setText(error or "拖动图层移动，拖动四角缩放")
+
+    def update_theme(self):
+        for control in self.findChildren(QPushButton):
+            symbol = control.property("iconSymbol")
+            if symbol:
+                set_symbol(control, symbol)
+        for row in range(self.layers.count()):
+            self.update_layer_icon(self.layers.item(row))
+
+    def update_layer_icon(self, entry):
+        # Recolor only the sidebar, without rendering or changing the display image.
+        mask = entry.data(Qt.UserRole)
+        if mask is None:
+            entry.setIcon(icon("hidden"))
+            return
+        image = QImage(mask.size(), QImage.Format_ARGB32_Premultiplied)
+        image.fill(self.layers.palette().color(QPalette.Text))
+        image.setAlphaChannel(mask)
+        image.setDevicePixelRatio(2)
+        entry.setIcon(QIcon(QPixmap.fromImage(image)))
 
     def build(self):
         box = QVBoxLayout(self)
@@ -528,11 +548,19 @@ class Editor(QWidget):
         self.layers.blockSignals(True)
         if rebuild:
             self.layers.clear()
-            for i in reversed(self.items):
-                thumb = render_display([i], self.weather or SAMPLE, now).crop((i["x"], i["y"], i["x"]+i["w"], i["y"]+i["h"]))
-                pixmap = QPixmap.fromImage(bitmap(thumb)).scaled(30, 22, Qt.KeepAspectRatio)
+            for i, active in zip(reversed(self.items), reversed(self.canvas.active)):
                 title = expand(name(i),data,now,i["mode"]) if i["kind"]=="text" else name(i)
-                entry = QListWidgetItem(QIcon(pixmap) if shown(i,data,now) else icon("hidden"), title)
+                entry = QListWidgetItem(title)
+                if active:
+                    thumb = render_display([i], self.weather or SAMPLE, now).crop(
+                        (i["x"], i["y"], i["x"]+i["w"], i["y"]+i["h"]))
+                    mask = bitmap(thumb)
+                    # Preserve at least one logical pixel on either axis at 2×.
+                    size = mask.size().scaled(60, 44, Qt.KeepAspectRatio).expandedTo(QSize(2, 2))
+                    mask = mask.scaled(size, Qt.IgnoreAspectRatio, Qt.SmoothTransformation)
+                    mask.invertPixels()
+                    entry.setData(Qt.UserRole, mask)
+                self.update_layer_icon(entry)
                 entry.setToolTip(name(i))
                 self.layers.addItem(entry)
         self.layers.setCurrentRow(len(self.items)-1-self.index if self.current else -1)

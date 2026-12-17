@@ -1,7 +1,9 @@
+from string import Template
+
 from PySide6.QtCore import Qt, QPointF, QEvent, QObject, QVariantAnimation, QEasingCurve, QSize
-from PySide6.QtGui import QColor, QIcon, QPainter, QPen, QPixmap
+from PySide6.QtGui import QColor, QIcon, QPainter, QPen, QPixmap, QPalette
 from PySide6.QtSvg import QSvgRenderer
-from PySide6.QtWidgets import QCheckBox, QComboBox, QListView, QMenu
+from PySide6.QtWidgets import QApplication, QCheckBox, QComboBox, QListView, QMenu
 
 PATHS = {
     "undo": "M9 5L4 10l5 5M4 10h10a6 6 0 0 1 0 12",
@@ -25,7 +27,9 @@ PATHS = {
 }
 
 
-def icon(key, color="#344158"):
+def icon(key, color=None):
+    if color is None:
+        color = QApplication.palette().color(QPalette.ButtonText).name()
     svg = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="{PATHS[key]}" stroke="{color}" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none"/></svg>'
     pix = QPixmap(48, 48)
     pix.fill(Qt.transparent)
@@ -33,6 +37,11 @@ def icon(key, color="#344158"):
     QSvgRenderer(svg.encode()).render(p)
     p.end()
     return QIcon(pix)
+
+
+def set_symbol(button, key):
+    button.setProperty("iconSymbol", key)
+    button.setIcon(icon(key, "white" if button.objectName() == "accent" else None))
 
 
 def transparent_popup(window):
@@ -79,19 +88,25 @@ class Switch(QCheckBox):
         position = float(self.isChecked())
         if self.motion.state() == QVariantAnimation.Running:
             position = self.motion.currentValue()
+        palette = self.palette()
+        accent = palette.color(QPalette.Accent)
+        track = palette.color(QPalette.Mid)
+        text = palette.color(QPalette.WindowText)
         with QPainter(self) as p:
             p.setRenderHint(QPainter.Antialiasing)
             if not self.isEnabled():
                 p.setOpacity(.48)
             p.setPen(Qt.NoPen)
             if self.hasFocus():
-                p.setBrush(QColor("#acbeff"))
+                focus = QColor(accent)
+                focus.setAlpha(72)
+                p.setBrush(focus)
                 p.drawRoundedRect(0, 0, 40, 26, 13, 13)
-            p.setBrush(QColor("#3857da" if self.isChecked() else "#b7c1d2"))
+            p.setBrush(accent if self.isChecked() else track)
             p.drawRoundedRect(3, 3, 34, 20, 10, 10)
             p.setBrush(Qt.white)
             p.drawEllipse(QPointF(13 + 14 * position, 13), 7.5, 7.5)
-            p.setPen(QColor("#1f293d"))
+            p.setPen(text)
             p.drawText(self.rect().adjusted(45, 0, 0, 0), Qt.AlignVCenter, self.text())
 
 
@@ -110,72 +125,131 @@ class Choice(QComboBox):
     def paintEvent(self, event):
         super().paintEvent(event)
         opened = self.view().isVisible()
-        color = "#52637e"
         if not self.isEnabled():
-            color = "#abb5c7"
+            color = self.palette().color(QPalette.Mid)
         elif opened or self.hasFocus() or self.underMouse():
-            color = "#3857da"
+            color = self.palette().color(QPalette.Accent)
+        else:
+            color = self.palette().color(QPalette.Text)
+            color.setAlpha(180)
         with QPainter(self) as painter:
             painter.setRenderHint(QPainter.Antialiasing)
-            painter.setPen(QPen(QColor(color), 1.65, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+            painter.setPen(QPen(color, 1.65, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
             painter.translate(self.width() - 16, self.height() / 2)
             if opened:
                 painter.rotate(180)
             painter.drawPolyline([QPointF(-4, -2), QPointF(0, 2), QPointF(4, -2)])
 
 
-STYLE = """
-QWidget {color:#1f293d; font-size:13px}
-QWidget#paper, QDialog, QListWidget {background:white}
-QWidget#shell {background:#e0e4eb}
+STYLE_TEMPLATE = Template("""
+QWidget {color:$text; font-size:13px}
+QWidget#paper, QDialog, QListWidget {background:$paper}
+QWidget#shell {background:$divider}
 QLabel#title {font-size:19px; font-weight:700; letter-spacing:-0.5px}
 QLabel#heading {font-size:15px; font-weight:600}
-QLabel#hint {color:#657087; font-size:12px}
-QLabel#sample {color:#975609; background:#fff2d9; padding:4px 9px; border-radius:8px; font-size:12px}
-QPushButton {border:1px solid #dce1ea; border-radius:8px; background:white; padding:6px 10px; min-height:19px}
-QPushButton#flat {border:none; padding:6px}
-QPushButton:hover, QPushButton#flat:hover, QPushButton:checked {background:#eaf0ff; color:#304fc8}
-QPushButton:pressed {background:#d6dfff}
-QPushButton:disabled {color:#a6aec0}
-QPushButton#accent {background:#3857da; color:white; border:none; padding:8px 16px; font-weight:600}
-QPushButton#accent:hover {background:#2546c9}
-QLineEdit,QSpinBox,QTimeEdit,QComboBox {min-height:24px; border:1px solid #e2e6ee; border-radius:8px; background:#f5f7fa; padding:4px 7px}
-QPushButton:focus, QLineEdit:focus, QSpinBox:focus, QTimeEdit:focus, QListWidget:focus {border:1px solid #5976fa}
-QDialog#preferences {background:#f3f5fa}
-QFrame#card {background:white; border:1px solid #e2e6ee; border-radius:16px}
-QPushButton#step {font-size:18px; padding:0; color:#3857da}
-QPushButton#step:disabled {color:#a6aec0}
+QLabel#hint {color:$muted; font-size:12px}
+QLabel#sample {color:$sample_text; background:$sample_bg; padding:4px 9px; border-radius:8px; font-size:12px}
+QPushButton {border:1px solid $border; border-radius:8px; background:$surface; padding:6px 10px; min-height:19px}
+QPushButton#flat {border:none; background:transparent; padding:6px}
+QPushButton:hover, QPushButton#flat:hover, QPushButton:checked {background:$hover; color:$accent_text}
+QPushButton:pressed {background:$pressed}
+QPushButton:disabled, QMenu::item:disabled {color:$disabled}
+QPushButton#accent {background:$accent; color:white; border:none; padding:8px 16px; font-weight:600}
+QPushButton#accent:hover {background:$accent_hover}
+QPushButton#accent:disabled {background:$input_disabled; color:$disabled}
+QLineEdit,QSpinBox,QTimeEdit,QComboBox {min-height:24px; border:1px solid $border; border-radius:8px; background:$input; padding:4px 7px}
+QPushButton:focus, QLineEdit:focus, QSpinBox:focus, QTimeEdit:focus, QListWidget:focus {border:1px solid $focus}
+QDialog#preferences {background:$dialog}
+QTabWidget::pane {border:none; top:-1px}
+QTabBar::tab {background:transparent; color:$muted; padding:9px 16px; margin-right:5px;
+              border-radius:10px; min-width:75px}
+QTabBar::tab:selected {background:$surface; color:$accent_text}
+QTabBar::tab:hover:!selected {background:$hover}
+QScrollArea {background:transparent}
+QWidget#settingsScrollContents {background:transparent}
+QFrame#card {background:$card; border:1px solid $border; border-radius:16px}
+QPushButton#step {font-size:18px; padding:0; color:$accent_text}
+QPushButton#step:disabled {color:$disabled}
 QPushButton#preset {min-height:18px; padding:4px 6px; font-size:12px}
-QPushButton#preset:checked {background:#e7edff; color:#2949c9; border-color:#bccafa}
+QPushButton#preset:checked {background:$selected; color:$accent_text; border-color:$selected_border}
 QComboBox {padding:4px 29px 4px 10px; border-radius:8px; combobox-popup:0}
-QComboBox:hover {background:#eef3ff; border-color:#bccaf2}
-QComboBox:focus, QComboBox:on {background:#fff; border-color:#5976fa}
-QComboBox:disabled {background:#f7f8fb; color:#929db1; border-color:#e9edf4}
+QComboBox:hover {background:$hover; border-color:$selected_border}
+QComboBox:focus, QComboBox:on {background:$surface; border-color:$focus}
+QComboBox:disabled {background:$input_disabled; color:$disabled; border-color:$border}
 QComboBox::drop-down {width:0; border:none; background:transparent}
 QComboBox::down-arrow {image:none; width:0; height:0}
 QFrame#choicePopup {border:none; background:transparent}
-QComboBox QListView {background:white; border:1px solid #dce2ef; border-radius:12px; padding:5px; outline:none}
+QComboBox QListView {background:$paper; border:1px solid $border; border-radius:12px; padding:5px; outline:none}
 QComboBox QListView::item {height:32px; padding:0 7px; border-radius:6px}
-QComboBox QListView::item:hover {background:#f1f5ff}
-QComboBox QListView::item:selected {background:#e7edff; color:#2a46bb}
+QComboBox QListView::item:hover {background:$hover}
+QComboBox QListView::item:selected {background:$selected; color:$accent_text}
 QListWidget {border:1px solid transparent; outline:none}
 QListWidget::item {border-radius:6px;padding:3px 6px;height:32px}
-QListWidget::item:hover {background:#f4f6fb}
-QListWidget::item:selected {background:#e7edff; color:#2a46bb}
-QMenu {background:white; border:1px solid #dce2ef; border-radius:12px; padding:5px}
+QListWidget::item:hover {background:$hover}
+QListWidget::item:selected {background:$selected; color:$accent_text}
+QMenu {background:$paper; border:1px solid $border; border-radius:12px; padding:5px}
 QMenu::item {padding:8px 24px 8px 14px; border-radius:6px}
-QMenu::item:selected {background:#e7edff; color:#2a46bb}
-QMenu::separator {height:1px;background:#e4e8ef;margin:4px 9px}
-QFrame#rule {height:1px;background:#e4e8ef}
+QMenu::item:selected {background:$selected; color:$accent_text}
+QMenu::separator {height:1px;background:$rule;margin:4px 9px}
+QFrame#rule {height:1px;background:$rule}
 QScrollBar:vertical {background:transparent; width:10px; margin:3px 1px}
-QScrollBar::handle:vertical {background:#ced6e4; border-radius:4px; min-height:26px}
-QScrollBar::handle:vertical:hover {background:#aab7cf}
+QScrollBar::handle:vertical {background:$scroll_handle; border-radius:4px; min-height:26px}
+QScrollBar::handle:vertical:hover {background:$scroll_hover}
 QScrollBar::add-line:vertical,QScrollBar::sub-line:vertical {height:0}
 QScrollBar::add-page:vertical,QScrollBar::sub-page:vertical {background:transparent}
-QSlider::groove:horizontal {background:#e3e9f4; height:6px; border-radius:3px}
-QSlider::sub-page:horizontal {background:#5874e5; border-radius:3px}
-QSlider::handle:horizontal {background:white; border:2px solid #4766e3; width:12px; margin:-5px 0; border-radius:8px}
-QSlider::handle:horizontal:focus {background:#dfe7ff}
+QSlider::groove:horizontal {background:$slider_track; height:6px; border-radius:3px}
+QSlider::sub-page:horizontal {background:$slider_fill; border-radius:3px}
+QSlider::handle:horizontal {background:$surface; border:2px solid $slider_fill; width:12px; margin:-5px 0; border-radius:8px}
+QSlider::handle:horizontal:focus {background:$slider_focus}
 QPushButton::menu-indicator {image:none;width:0}
-QToolTip {background:#172139;color:white;padding:5px}
-"""
+QToolTip {background:$tooltip;color:white;padding:5px}
+""")
+
+
+THEMES = {
+    "light": {
+        "text": "#1f293d", "muted": "#657087", "disabled": "#a6aec0",
+        "divider": "#e0e4eb", "paper": "white", "surface": "white", "card": "white",
+        "workspace": "#edf0f4", "dots": "#d7dbe3", "switch_off": "#b7c1d2",
+        "icon": "#344158", "control": "#3857da",
+        "dialog": "#f3f5fa", "input": "#f5f7fa", "input_disabled": "#f7f8fb",
+        "border": "#e2e6ee", "hover": "#eaf0ff", "pressed": "#d6dfff",
+        "accent": "#3857da", "accent_hover": "#2546c9", "accent_text": "#304fc8",
+        "focus": "#5976fa", "selected": "#e7edff", "selected_border": "#bccafa",
+        "rule": "#e4e8ef", "scroll_handle": "#ced6e4", "scroll_hover": "#aab7cf",
+        "slider_track": "#e3e9f4", "slider_fill": "#5874e5", "slider_focus": "#dfe7ff",
+        "tooltip": "#172139", "sample_text": "#975609", "sample_bg": "#fff2d9",
+    },
+    "dark": {
+        "text": "#e5eaf2", "muted": "#a4afc1", "disabled": "#6f7a8e",
+        "divider": "#161b24", "paper": "#202632", "surface": "#252d39", "card": "#222a36",
+        "workspace": "#181d27", "dots": "#2b3443", "switch_off": "#56647a",
+        "icon": "#d6deed", "control": "#829aff",
+        "dialog": "#1b212c", "input": "#252d39", "input_disabled": "#202632",
+        "border": "#3a4352", "hover": "#303a4b", "pressed": "#38465d",
+        "accent": "#4663da", "accent_hover": "#506ae1", "accent_text": "#bdcaff",
+        "focus": "#829aff", "selected": "#303d58", "selected_border": "#536788",
+        "rule": "#394252", "scroll_handle": "#4b576b", "scroll_hover": "#65748a",
+        "slider_track": "#3b4658", "slider_fill": "#7690f4", "slider_focus": "#394966",
+        "tooltip": "#0e131b", "sample_text": "#f0cc83", "sample_bg": "#423821",
+    },
+}
+
+
+def set_appearance(app, scheme):
+    theme = THEMES["dark" if scheme == Qt.ColorScheme.Dark else "light"]
+    palette = app.style().standardPalette()
+    for role, key in (
+        (QPalette.Window, "workspace"), (QPalette.AlternateBase, "dots"),
+        (QPalette.Base, "paper"), (QPalette.Button, "surface"),
+        (QPalette.Text, "text"), (QPalette.WindowText, "text"),
+        (QPalette.ButtonText, "icon"), (QPalette.PlaceholderText, "muted"),
+        (QPalette.Mid, "switch_off"), (QPalette.Accent, "control"),
+        (QPalette.Highlight, "accent"), (QPalette.Link, "accent_text"),
+        (QPalette.ToolTipBase, "tooltip"),
+    ):
+        palette.setColor(role, QColor(theme[key]))
+    palette.setColor(QPalette.HighlightedText, Qt.white)
+    palette.setColor(QPalette.ToolTipText, Qt.white)
+    app.setPalette(palette)
+    app.setStyleSheet(STYLE_TEMPLATE.substitute(theme))
