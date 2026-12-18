@@ -6,19 +6,19 @@ from datetime import datetime
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from PySide6.QtCore import QObject, QTimer, Signal, Qt
-from PySide6.QtGui import QIcon
+from PySide6.QtCore import QEvent, QObject, QTimer, Signal, Qt, QSize
+from PySide6.QtGui import QIcon, QPalette
 from PySide6.QtWidgets import (
     QApplication, QDialog, QDialogButtonBox, QFormLayout, QLineEdit, QMenu,
     QMessageBox, QSpinBox, QSystemTrayIcon, QFileDialog, QHBoxLayout, QPushButton, QFrame, QVBoxLayout,
-    QTabWidget, QScrollArea, QWidget,
+    QScrollArea, QWidget, QListWidget, QListWidgetItem, QStackedWidget, QLabel,
 )
 
-from .device import send_image
+from .device import MAX_PARTIALS, RefreshState, send_image
 from .editor import Editor, label, needs_weather
 from .renderer import ASSETS, render_display
 from .storage import WEATHER_FIELDS, clean_settings, data_root, settings, save
-from .style import MenuStyle, Switch, set_appearance, set_symbol
+from .style import MenuStyle, Switch, icon, set_appearance, set_symbol
 from .weather import fetch_weather
 from .dynamic import clock_now, schedule_key
 from .startup import set_startup
@@ -73,6 +73,36 @@ def interval_controls(minutes):
     return row
 
 
+class SettingsNavigation(QListWidget):
+    categories = (("general", "通用", "settings"),
+                  ("device", "墨水屏", "display"),
+                  ("weather", "天气与推送", "weather"))
+
+    def __init__(self):
+        super().__init__()
+        self.setObjectName("settingsNavigation")
+        self.setIconSize(QSize(18, 18))
+        self.setSpacing(2)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.viewport().setCursor(Qt.PointingHandCursor)
+        for key, title, _ in self.categories:
+            item = QListWidgetItem(title, self)
+            item.setData(Qt.UserRole, key)
+        self.refresh_icons()
+
+    def refresh_icons(self):
+        palette = QApplication.palette()
+        normal = palette.color(QPalette.PlaceholderText).name()
+        selected = palette.color(QPalette.Link).name()
+        for row in range(self.count()):
+            self.item(row).setIcon(icon(self.categories[row][2], normal, selected=selected))
+
+    def changeEvent(self, event):
+        super().changeEvent(event)
+        if event.type() == QEvent.PaletteChange:
+            self.refresh_icons()
+
+
 class Desk(Editor):
     completed = Signal(object)
 
@@ -86,6 +116,9 @@ class Desk(Editor):
             self.status.setText("无法读取天气设置，请重新配置")
         self.busy = False
         self.quitting = False
+        self.refresh_state = RefreshState() if self.config["partial_refresh"] else None
+        self.full_refresh.setVisible(self.refresh_state is not None)
+        self.full_refresh.triggered.connect(lambda: self.run_job("push", force_full=True))
         self.cancel = threading.Event()
         self.tray = None
         self.timer = QTimer(self)
@@ -96,7 +129,8 @@ class Desk(Editor):
         self.minute = datetime.now().strftime("%Y%m%d%H%M")
         self.clock.start(1000)
         self.completed.connect(self.done, Qt.QueuedConnection)
-        self.settings_requested.connect(self.configure)
+        self.settings_requested.connect(lambda: self.configure("general"))
+        self.weather_settings_requested.connect(lambda: self.configure("weather"))
         self.push_requested.connect(lambda: self.run_job("push"))
         self.refresh_requested.connect(lambda: self.run_job("weather"))
         self.timer_requested.connect(self.toggle)
@@ -174,21 +208,45 @@ class Desk(Editor):
         else:
             QApplication.quit()
 
-    def configure(self):
+    def configure(self, section="general"):
         dialog = QDialog(self)
-        dialog.setWindowTitle("设置")
+        dialog.setWindowTitle("Weather Desk 设置")
         dialog.setObjectName("preferences")
-        dialog.setMinimumSize(590, 500)
-        layout = QVBoxLayout(dialog)
-        layout.setContentsMargins(16, 16, 16, 14)
-        layout.setSpacing(10)
+        dialog.setMinimumSize(760, 560)
+        dialog.resize(860, 640)
+        layout = QHBoxLayout(dialog)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
 
-        tabs = QTabWidget()
-        tabs.setDocumentMode(True)
-        tabs.tabBar().setDrawBase(False)
-        layout.addWidget(tabs, 1)
+        sidebar = QWidget()
+        sidebar.setObjectName("settingsSidebar")
+        sidebar.setFixedWidth(198)
+        side = QVBoxLayout(sidebar)
+        side.setContentsMargins(16, 20, 12, 14)
+        side.setSpacing(12)
+        brand = QHBoxLayout()
+        logo = QLabel()
+        logo.setPixmap(QIcon(str(ASSETS / "desk.png")).pixmap(34, 34))
+        brand.addWidget(logo)
+        brand.addWidget(label("Weather Desk", "title"))
+        brand.addStretch()
+        side.addLayout(brand)
+        side.addSpacing(6)
+        navigation = SettingsNavigation()
+        side.addWidget(navigation, 1)
 
-        def page(title):
+        content = QWidget()
+        content.setObjectName("settingsContent")
+        content_layout = QVBoxLayout(content)
+        content_layout.setContentsMargins(24, 21, 24, 16)
+        content_layout.setSpacing(14)
+        stack = QStackedWidget()
+        content_layout.addWidget(stack, 1)
+        layout.addWidget(sidebar)
+        layout.addWidget(content, 1)
+
+        pages = {}
+        def page(key, title, subtitle):
             scroll = QScrollArea()
             scroll.setWidgetResizable(True)
             scroll.setFrameShape(QFrame.NoFrame)
@@ -196,14 +254,20 @@ class Desk(Editor):
             contents = QWidget()
             contents.setObjectName("settingsScrollContents")
             column = QVBoxLayout(contents)
-            column.setContentsMargins(4, 12, 10, 12)
-            column.setSpacing(12)
+            column.setContentsMargins(2, 5, 10, 12)
+            column.setSpacing(14)
+            column.addWidget(label(title, "settingsPageTitle"))
+            description = label(subtitle, "hint")
+            description.setWordWrap(True)
+            column.addWidget(description)
             scroll.setWidget(contents)
-            tabs.addTab(scroll, title)
+            pages[key] = stack.count()
+            stack.addWidget(scroll)
             return column
 
-        general = page("通用")
-        weather = page("天气与推送")
+        general = page("general", "通用", "管理 Weather Desk 的启动与后台行为。")
+        device = page("device", "墨水屏", "设置画面发送和屏幕刷新方式。")
+        weather = page("weather", "天气与推送", "配置和风天气服务，以及自动推送频率。")
 
         def card(parent, title):
             frame = QFrame()
@@ -218,7 +282,6 @@ class Desk(Editor):
             return rows
 
         fields = {}
-        general.addStretch(1)
         preferences = card(general, "启动与后台")
         launch = Switch("登录时启动 Weather Desk")
         launch.setObjectName("launchAtLogin")
@@ -230,6 +293,19 @@ class Desk(Editor):
         preferences.addRow(launch)
         preferences.addRow(label("启动后可从菜单栏或系统托盘重新打开编辑器。", "hint"))
         general.addStretch(1)
+
+        display = card(device, "屏幕刷新")
+        partial = Switch("智能局部刷新")
+        partial.setObjectName("partialRefresh")
+        partial.setChecked(self.config["partial_refresh"])
+        partial.setAccessibleDescription("仅适用于 HW-75 B 版扩展，其他版本请保持关闭")
+        display.addRow(partial)
+        display.addRow(label("仅适用于 B 版扩展（hw75_dynamic@B-zmk）。", "hint"))
+        hint = label(f"首帧全刷，之后只刷新变化区域。连续局刷 {MAX_PARTIALS} 次后，下次有变化时全刷。"
+                     "如有残影，可在「…」菜单中选择「强制全屏刷新」。", "hint")
+        hint.setWordWrap(True)
+        display.addRow(hint)
+        device.addStretch(1)
 
         form = card(weather, "和风天气 · JWT 认证")
         for k, title, placeholder in (("api_host","API Host","和风天气控制台的专属域名"),
@@ -263,6 +339,10 @@ class Desk(Editor):
         minutes.setSuffix(" 分钟")
         minutes.setValue(self.config["minutes"])
         delivery.addRow("推送间隔", interval_controls(minutes))
+        weather.addStretch(1)
+
+        page_buttons = QHBoxLayout()
+        page_buttons.addStretch()
         buttons = QDialogButtonBox(QDialogButtonBox.Save | QDialogButtonBox.Cancel)
         buttons.button(QDialogButtonBox.Save).setText("保存")
         buttons.button(QDialogButtonBox.Save).setObjectName("accent")
@@ -270,12 +350,16 @@ class Desk(Editor):
         buttons.button(QDialogButtonBox.Cancel).setText("取消")
         buttons.accepted.connect(dialog.accept)
         buttons.rejected.connect(dialog.reject)
-        layout.addWidget(buttons)
+        page_buttons.addWidget(buttons)
+        content_layout.addLayout(page_buttons)
+        navigation.currentRowChanged.connect(stack.setCurrentIndex)
+        navigation.setCurrentRow(pages.get(section, 0))
         dialog.finished.connect(dialog.deleteLater)
         if dialog.exec():
             config = {k:v.text().strip() for k,v in fields.items()}
             config["minutes"] = minutes.value()
             config["launch_at_login"] = launch.isChecked()
+            config["partial_refresh"] = partial.isChecked()
             startup_changed = config["launch_at_login"] != self.config["launch_at_login"]
             try:
                 if startup_changed:
@@ -290,9 +374,13 @@ class Desk(Editor):
                 self.status.setText("无法保存设置，请检查文件权限")
                 return
             self.cancel.set()
+            if config["partial_refresh"] != self.config["partial_refresh"]:
+                self.refresh_state = RefreshState() if config["partial_refresh"] else None
+                self.full_refresh.setVisible(self.refresh_state is not None)
+            if any(config[k] != self.config[k] for k in WEATHER_FIELDS):
+                self.weather = None
+                self.source.setText("尚未获取实况")
             self.config = config
-            self.weather = None
-            self.source.setText("尚未获取实况")
             self.sync()
             self.layout_saved()
             self.update_timer_label()
@@ -332,7 +420,7 @@ class Desk(Editor):
             if needs_weather(self.committed) and not self.ready():
                 self.restore()
                 self.status.setText("请先设置天气服务，再开启定时推送")
-                self.configure()
+                self.configure("weather")
                 return
             self.boundary = schedule_key(self.committed, self.weather, clock_now(self.weather))
             self.timer.start()
@@ -343,7 +431,7 @@ class Desk(Editor):
         if self.timer.isActive() and not self.busy:
             self.run_job("auto")
 
-    def run_job(self, action):
+    def run_job(self, action, *, force_full=False):
         if action == "push" and self.simulated is not None:
             self.status.setText("请先回到现在，再推送画面")
             return
@@ -361,16 +449,18 @@ class Desk(Editor):
         if fetch and not self.ready():
             self.status.setText("请先配置天气服务")
             if action != "auto":
-                self.configure()
+                self.configure("weather")
             return
         self.busy = True
         self.cancel = cancel = threading.Event()
         config = self.config.copy()
+        refresh_state = self.refresh_state
         frame = self.preview.copy() if action == "push" else None
         self.status.setText("正在获取天气…" if fetch else "正在推送画面…")
 
         def work():
             result = None
+            message = "天气已更新" if action == "weather" else "推送已取消"
             try:
                 if fetch:
                     result = fetch_weather(config)
@@ -378,8 +468,8 @@ class Desk(Editor):
                     output = frame if frame is not None else render_display(items, result)
                     if output.getextrema() == (255, 255):
                         raise ValueError("当前时段画面为空，已跳过推送")
-                    send_image(output)
-                message = "天气已更新" if action == "weather" else "已发送到 HW-75"
+                    if not cancel.is_set():
+                        message = send_image(output, state=refresh_state, force_full=force_full)
             except (ValueError, RuntimeError) as error:
                 message = str(error)
             except Exception:

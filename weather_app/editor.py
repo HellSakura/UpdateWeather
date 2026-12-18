@@ -6,12 +6,13 @@ from PySide6.QtGui import QKeySequence, QShortcut, QIcon, QImage, QPixmap, QPale
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QGridLayout, QLabel, QFrame, QPushButton,
     QListWidget, QListWidgetItem, QLineEdit, QSpinBox, QMenu, QFileDialog, QDialog, QDialogButtonBox,
+    QInputDialog, QMessageBox,
 )
 
 from .canvas import Canvas, bitmap, move_group
 from .renderer import (ASSETS, CATALOG, SAMPLE, WIDTH, HEIGHT, layer, classic, constrain,
                        render_display, picture, FONTS, resize)
-from .storage import load_layout, save
+from .storage import (load_layout, load_layout_library, new_layout, save)
 from .style import Choice, Switch, icon, set_symbol
 from .renderer import date_header, day_night
 from .dynamic import (DATES, METRICS, MODES, FORMATS, PANELS, RULES, clock_now,
@@ -73,6 +74,7 @@ def needs_weather(items):
 class Editor(QWidget):
     saved = Signal()
     settings_requested = Signal()
+    weather_settings_requested = Signal()
     refresh_requested = Signal()
     push_requested = Signal()
     timer_requested = Signal()
@@ -86,13 +88,25 @@ class Editor(QWidget):
         self.resize(1120, 842)
         self.setMinimumSize(880, 680)
         self.path = root / "layout.json"
+        self.library_path = root / "layouts.json"
         self.items = classic()
+        self.library = None
         error = ""
-        if self.path.exists():
+        if self.library_path.exists():
+            try:
+                self.library = load_layout_library(self.library_path)
+                active = next(item for item in self.library["layouts"] if item["id"] == self.library["active"])
+                self.items = deepcopy(active["items"])
+            except (OSError, ValueError, TypeError, KeyError, RecursionError, StopIteration):
+                error = "自定义布局读取失败，已尝试打开最近保存的布局。"
+        if self.library is None and self.path.exists():
             try:
                 self.items = load_layout(self.path)
             except (OSError, ValueError, TypeError, KeyError, RecursionError):
                 error = "布局读取失败，已打开默认模板。保存会覆盖旧文件。"
+        if self.library is None:
+            self.library = {"active": "default", "layouts": [new_layout("我的布局", self.items, "default")]}
+        self.active_layout_id = self.library["active"]
         self.committed = deepcopy(self.items)
         self.index = next((i for i, obj in enumerate(self.items) if obj["kind"] == "day_icon"), len(self.items)-1)
         self.undo_stack, self.redo_stack = [], []
@@ -142,6 +156,13 @@ class Editor(QWidget):
         presets.aboutToShow.connect(lambda: upgrade.setVisible(bool(self.date_grid())))
         templates.setMenu(presets)
         top.addWidget(templates)
+        self.layout_button = button("我的布局 ▾")
+        self.layout_button.setMaximumWidth(190)
+        self.layout_button.setToolTip("切换已保存的画布，可按地点或使用场景命名")
+        self.layout_menu = QMenu(self.layout_button)
+        self.layout_menu.aboutToShow.connect(self.populate_layout_menu)
+        self.layout_button.setMenu(self.layout_menu)
+        top.addWidget(self.layout_button)
         top.addSpacing(16)
         self.back = button("", self.undo, "undo", "撤销", "flat")
         self.forward = button("", self.redo, "redo", "重做", "flat")
@@ -153,10 +174,12 @@ class Editor(QWidget):
         top.addWidget(button("保存布局", self.commit, "save"))
         self.send_button = button("推送到屏幕", self.push_requested.emit, "send", style="accent")
         top.addWidget(self.send_button)
+        top.addWidget(button("", self.settings_requested.emit, "settings", "应用设置", "flat"))
         more = button("", symbol="more", tip="文件和应用", style="flat")
         menu = QMenu(more)
-        for title, action in [("空白画布", lambda: self.replace([])), ("经典天气", lambda: self.replace(classic())),
-                              ("导入布局…", self.open_file), ("导出布局…", self.export), ("导出黑白 PNG…", lambda: self.export(True)),
+        self.full_refresh = menu.addAction("强制全屏刷新")
+        self.full_refresh.setVisible(False)
+        for title, action in [("导入布局…", self.open_file), ("导出布局…", self.export), ("导出黑白 PNG…", lambda: self.export(True)),
                               ("收起窗口", self.hide_requested.emit), ("退出 Weather Desk", self.quit_requested.emit)]:
             menu.addAction(title, action)
         more.setMenu(menu)
@@ -317,7 +340,7 @@ class Editor(QWidget):
         service = panel(right)
         service.addWidget(label("天气与设备", "heading"))
         service.addStretch()
-        service.addWidget(button("设置", self.settings_requested.emit, "setup", style="flat"))
+        service.addWidget(button("设置", self.weather_settings_requested.emit, "setup", style="flat"))
         self.source = label("尚未获取实况")
         self.source.setWordWrap(True)
         right.addWidget(self.source)
@@ -532,6 +555,8 @@ class Editor(QWidget):
         self.sync(False)
 
     def sync(self, rebuild=True):
+        if hasattr(self, "layout_button"):
+            self.layout_button.setText(f"{self.active_layout_name()} ▾")
         self.canvas.items, self.canvas.index = self.items, self.index
         now = self.frame_time()
         data = today_data(self.weather or SAMPLE, now)
@@ -543,6 +568,7 @@ class Editor(QWidget):
         self.slider.blockSignals(False)
         self.live_button.setEnabled(self.simulated is not None)
         self.send_button.setEnabled(self.simulated is None)
+        self.full_refresh.setEnabled(self.simulated is None)
         self.send_button.setToolTip("回到现在后即可推送" if self.simulated is not None else "")
         self.when.setText(("预览  " if self.simulated is not None else "实时  ")+now.strftime("%H:%M"))
         self.layers.blockSignals(True)
@@ -621,16 +647,165 @@ class Editor(QWidget):
         self.canvas.update()
 
     def commit(self):
+        layouts = deepcopy(self.library)
+        active = next((item for item in layouts["layouts"] if item["id"] == self.active_layout_id), None)
+        if active is None:
+            self.status.setText("当前布局不存在，请重新选择布局")
+            return False
+        active["items"] = deepcopy(self.items)
+        layouts["active"] = self.active_layout_id
         try:
             save(self.path, self.items)
+            save(self.library_path, layouts)
         except OSError:
             self.status.setText("保存失败，请检查应用数据目录写入权限")
             return False
+        self.library = layouts
         self.committed = deepcopy(self.items)
         self.dirty.clear()
-        self.status.setText("布局已保存")
+        self.status.setText(f"「{self.active_layout_name()}」已保存")
         self.saved.emit()
         return True
+
+    def active_layout(self):
+        return next((item for item in self.library["layouts"] if item["id"] == self.active_layout_id), self.library["layouts"][0])
+
+    def active_layout_name(self):
+        return self.active_layout()["name"]
+
+    def populate_layout_menu(self):
+        self.layout_menu.clear()
+        for entry in self.library["layouts"]:
+            action = self.layout_menu.addAction(entry["name"])
+            action.setCheckable(True)
+            action.setChecked(entry["id"] == self.active_layout_id)
+            action.triggered.connect(lambda checked=False, layout_id=entry["id"]: self.switch_layout(layout_id))
+        self.layout_menu.addSeparator()
+        self.layout_menu.addAction("另存为新布局…", self.save_as_layout)
+        self.layout_menu.addAction("复制当前布局…", self.duplicate_layout)
+        self.layout_menu.addAction("重命名当前布局…", self.rename_layout)
+        delete = self.layout_menu.addAction("删除当前布局…", self.delete_layout)
+        delete.setEnabled(len(self.library["layouts"]) > 1)
+
+    def confirm_layout_change(self):
+        if self.items == self.committed:
+            return True
+        choice = QMessageBox.question(
+            self, "当前布局尚未保存", "切换前要保存当前布局吗？",
+            QMessageBox.Save | QMessageBox.Discard | QMessageBox.Cancel, QMessageBox.Save)
+        if choice == QMessageBox.Save:
+            return self.commit()
+        return choice == QMessageBox.Discard
+
+    def switch_layout(self, layout_id):
+        if layout_id == self.active_layout_id or not self.confirm_layout_change():
+            return
+        entry = next((item for item in self.library["layouts"] if item["id"] == layout_id), None)
+        if entry is None:
+            return
+        self.active_layout_id = layout_id
+        self.library["active"] = layout_id
+        self.items = deepcopy(entry["items"])
+        self.committed = deepcopy(self.items)
+        self.index = next((i for i, obj in enumerate(self.items) if obj["kind"] == "day_icon"), len(self.items)-1)
+        self.undo_stack.clear()
+        self.redo_stack.clear()
+        message = f"已切换到「{entry['name']}」"
+        try:
+            save(self.library_path, self.library)
+            save(self.path, self.items)
+        except OSError:
+            message = "已切换，但当前布局记录保存失败，请检查应用数据目录权限"
+        self.sync()
+        self.status.setText(message)
+        self.saved.emit()
+
+    def ask_layout_name(self, title, initial="", exclude_id=None):
+        value, accepted = QInputDialog.getText(self, title, "布局名称（可按地点或场景命名）", text=initial)
+        value = value.strip()
+        if not accepted or not value:
+            return None
+        if len(value) > 40:
+            self.status.setText("布局名称最多 40 个字符")
+            return None
+        if any(item["id"] != exclude_id and item["name"].casefold() == value.casefold()
+               for item in self.library["layouts"]):
+            self.status.setText("已有同名布局，请换一个名称")
+            return None
+        return value
+
+    def save_as_layout(self):
+        if len(self.library["layouts"]) >= 50:
+            self.status.setText("最多可保存 50 个布局")
+            return
+        title = self.ask_layout_name("另存为新布局")
+        if title is None:
+            return
+        entry = new_layout(title, self.items)
+        self.library["layouts"].append(entry)
+        self.active_layout_id = entry["id"]
+        self.library["active"] = entry["id"]
+        self.commit()
+        self.sync()
+
+    def duplicate_layout(self):
+        title = self.ask_layout_name("复制当前布局", self.active_layout_name() + " 副本")
+        if title is None:
+            return
+        self.save_as_named_layout(title)
+
+    def save_as_named_layout(self, title):
+        if len(self.library["layouts"]) >= 50:
+            self.status.setText("最多可保存 50 个布局")
+            return
+        entry = new_layout(title, self.items)
+        self.library["layouts"].append(entry)
+        self.active_layout_id = entry["id"]
+        self.library["active"] = entry["id"]
+        self.commit()
+        self.sync()
+
+    def rename_layout(self):
+        entry = self.active_layout()
+        title = self.ask_layout_name("重命名布局", entry["name"], entry["id"])
+        if title is None:
+            return
+        entry["name"] = title
+        try:
+            save(self.library_path, self.library)
+        except OSError:
+            self.status.setText("名称保存失败，请检查应用数据目录写入权限")
+            return
+        self.sync()
+        self.status.setText(f"布局已重命名为「{title}」")
+
+    def delete_layout(self):
+        if len(self.library["layouts"]) <= 1:
+            return
+        if not self.confirm_layout_change():
+            return
+        entry = self.active_layout()
+        choice = QMessageBox.question(self, "删除布局", f"确定删除「{entry['name']}」吗？")
+        if choice != QMessageBox.Yes:
+            return
+        self.library["layouts"] = [item for item in self.library["layouts"] if item["id"] != self.active_layout_id]
+        replacement = self.library["layouts"][0]
+        self.active_layout_id = replacement["id"]
+        self.library["active"] = replacement["id"]
+        self.items = deepcopy(replacement["items"])
+        self.committed = deepcopy(self.items)
+        self.index = len(self.items)-1
+        self.undo_stack.clear()
+        self.redo_stack.clear()
+        message = f"已删除「{entry['name']}」"
+        try:
+            save(self.library_path, self.library)
+            save(self.path, self.items)
+        except OSError:
+            message = "已删除，但布局记录保存失败，请检查应用数据目录权限"
+        self.sync()
+        self.status.setText(message)
+        self.saved.emit()
 
     def open_file(self):
         path = QFileDialog.getOpenFileName(self, "导入布局", "", "Weather Desk (*.json)")[0]

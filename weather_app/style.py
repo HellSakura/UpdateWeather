@@ -1,3 +1,4 @@
+from functools import lru_cache
 from string import Template
 
 from PySide6.QtCore import Qt, QPointF, QEvent, QObject, QVariantAnimation, QEasingCurve, QSize
@@ -5,38 +6,42 @@ from PySide6.QtGui import QColor, QIcon, QPainter, QPen, QPixmap, QPalette
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import QApplication, QCheckBox, QComboBox, QListView, QMenu
 
-PATHS = {
-    "undo": "M9 5L4 10l5 5M4 10h10a6 6 0 0 1 0 12",
-    "redo": "M15 5l5 5-5 5M20 10H10a6 6 0 0 0 0 12",
-    "add": "M12 4v16M4 12h16",
-    "up": "M5 15l7-7 7 7", "down": "M5 9l7 7 7-7",
-    "copy": "M8 8h12v13H8zM4 16H3V3h12v1",
-    "delete": "M3 6h18M6 6l1 15h10l1-15M10 10v7M14 10v7M9 5V3h6v2",
-    "send": "M4 15v5h16v-5M12 3v13M6 9l6-6 6 6",
-    "save": "M3 3h14l4 4v14H3zM7 3v6h9V3M7 21v-8h10v8",
-    "setup": "M3 7h6m5 0h7M3 17h10m5 0h3M9 5h5v4H9zM13 15h5v4h-5z",
-    "left": "M4 3v18M8 7h13M8 15h8", "right": "M20 3v18M3 7h13M8 15h8",
-    "center": "M12 3v18M3 7h18M6 15h12",
-    "grid": "M4 4h16v16H4zM12 4v16M4 12h16",
-    "refresh": "M20 10a8 8 0 1 0 0 5M20 4v6h-6",
-    "more": "M4 12h1m6 0h1m6 0h1",
-    "panel": "M6 2h12v20H6zM10 18h4",
-    "play": "M6 4l13 8-13 8z", "pause": "M8 4v16M16 4v16",
-    "eye": "M2 12Q12 -2 22 12Q12 26 2 12M9 12a3 3 0 1 1 6 0a3 3 0 1 1-6 0",
-    "hidden": "M3 3l18 18M3 12Q5 9 7 8M11 5Q17 5 21 12M3 12Q10 22 16 17",
+from .renderer import ASSETS
+
+
+# Lucide 800d7ece06c5849706e449a2de95437cdc769bf8, bundled with its license.
+ICONS = {
+    "undo": "undo-2", "redo": "redo-2", "add": "plus",
+    "up": "chevron-up", "down": "chevron-down", "copy": "copy", "delete": "trash",
+    "send": "upload", "save": "save", "setup": "sliders-horizontal",
+    "left": "align-start-vertical", "center": "align-center-vertical", "right": "align-end-vertical",
+    "grid": "grid-2x2", "refresh": "refresh-cw", "more": "ellipsis", "panel": "panel-top-close",
+    "play": "play", "pause": "pause", "hidden": "eye-off",
+    "settings": "settings", "display": "monitor", "weather": "cloud-sun",
 }
 
 
-def icon(key, color=None):
-    if color is None:
-        color = QApplication.palette().color(QPalette.ButtonText).name()
-    svg = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="{PATHS[key]}" stroke="{color}" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none"/></svg>'
+@lru_cache(maxsize=96)
+def _icon_pixmap(key, color):
+    path = ASSETS / "icons" / "lucide" / (ICONS[key] + ".svg")
+    svg = path.read_bytes().replace(b"currentColor", color.encode("ascii"))
+    renderer = QSvgRenderer(svg)
+    if not renderer.isValid():
+        raise ValueError(f"无法加载图标 {path.name}")
     pix = QPixmap(48, 48)
     pix.fill(Qt.transparent)
-    p = QPainter(pix)
-    QSvgRenderer(svg.encode()).render(p)
-    p.end()
-    return QIcon(pix)
+    with QPainter(pix) as painter:
+        renderer.render(painter)
+    return pix
+
+
+def icon(key, color=None, *, selected=None):
+    if color is None:
+        color = QApplication.palette().color(QPalette.ButtonText).name()
+    result = QIcon(_icon_pixmap(key, color))
+    if selected:
+        result.addPixmap(_icon_pixmap(key, selected), QIcon.Selected)
+    return result
 
 
 def set_symbol(button, key):
@@ -160,6 +165,13 @@ QPushButton#accent:disabled {background:$input_disabled; color:$disabled}
 QLineEdit,QSpinBox,QTimeEdit,QComboBox {min-height:24px; border:1px solid $border; border-radius:8px; background:$input; padding:4px 7px}
 QPushButton:focus, QLineEdit:focus, QSpinBox:focus, QTimeEdit:focus, QListWidget:focus {border:1px solid $focus}
 QDialog#preferences {background:$dialog}
+QWidget#settingsSidebar {background:$paper; border-right:1px solid $border}
+QWidget#settingsContent {background:$dialog}
+QLabel#settingsPageTitle {font-size:23px; font-weight:700}
+QListWidget#settingsNavigation {background:transparent; border:none; padding:2px 0; outline:none}
+QListWidget#settingsNavigation::item {padding:5px 10px; height:30px; border-radius:9px}
+QListWidget#settingsNavigation::item:selected {background:$selected; color:$accent_text; font-weight:600}
+QListWidget#settingsNavigation::item:hover:!selected {background:$hover}
 QTabWidget::pane {border:none; top:-1px}
 QTabBar::tab {background:transparent; color:$muted; padding:9px 16px; margin-right:5px;
               border-radius:10px; min-width:75px}

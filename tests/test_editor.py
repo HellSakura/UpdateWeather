@@ -7,13 +7,13 @@ from unittest.mock import MagicMock, patch
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6.QtCore import QPoint, Qt, QTimer
-from PySide6.QtGui import QColor, QPalette
+from PySide6.QtGui import QColor, QIcon, QPalette
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QDialog, QTabWidget
-from weather_app.app import Desk, application, apply_theme, main
-from weather_app.renderer import ASSETS, layer, picture, render_display
-from weather_app.storage import load_layout
-from weather_app.style import Switch, icon
+from PySide6.QtWidgets import QDialog, QListWidget, QPushButton
+from weather_app.app import Desk, SettingsNavigation, application, apply_theme, main
+from weather_app.renderer import ASSETS, SAMPLE, layer, picture, render_display
+from weather_app.storage import load_layout, load_layout_library, settings
+from weather_app.style import ICONS, Switch, icon
 
 
 class EditorTests(unittest.TestCase):
@@ -99,7 +99,36 @@ class EditorTests(unittest.TestCase):
         self.assertEqual(restored.preview.tobytes(), w.preview.tobytes())
         restored.deleteLater()
 
-    @patch("weather_app.app.send_image")
+    def test_named_layouts_persist_and_switch(self):
+        w = self.w
+        w.commit()
+        original_id = w.active_layout_id
+        original_items = w.items.copy()
+        w.replace([layer("line")])
+        w.save_as_named_layout("夜间")
+        night_id = w.active_layout_id
+        self.assertNotEqual(original_id, night_id)
+        self.assertEqual(len(load_layout_library(w.library_path)["layouts"]), 2)
+        w.switch_layout(original_id)
+        self.assertEqual(w.items, original_items)
+        self.assertEqual(w.active_layout_id, original_id)
+        restored = Desk(self.root, tray=False)
+        self.assertEqual(restored.active_layout_id, original_id)
+        self.assertEqual(len(restored.library["layouts"]), 2)
+        restored.switch_layout(night_id)
+        self.assertEqual(restored.items, [layer("line")])
+        restored.deleteLater()
+
+    def test_overflow_menu_has_no_duplicate_templates(self):
+        self.w.populate_layout_menu()
+        self.assertIn("另存为新布局…", [action.text() for action in self.w.layout_menu.actions()])
+        more = next(widget for widget in self.w.findChildren(QPushButton)
+                    if widget.toolTip() == "文件和应用")
+        titles = [action.text() for action in more.menu().actions()]
+        self.assertNotIn("空白画布", titles)
+        self.assertNotIn("经典天气", titles)
+
+    @patch("weather_app.app.send_image", return_value="已发送到 HW-75")
     def test_preview_isolated_from_background(self, send):
         w = self.w
         w.replace([dict(layer("text"),text="live",rule="always")])
@@ -123,14 +152,39 @@ class EditorTests(unittest.TestCase):
         send.assert_not_called()
         self.assertFalse(self.w.busy)
 
+    def test_ui_icons_render_at_toolbar_size(self):
+        for key in ICONS:
+            with self.subTest(key=key):
+                image = icon(key).pixmap(16).toImage()
+                self.assertTrue(any(image.pixelColor(x, y).alpha() > 100
+                                    for x in range(image.width()) for y in range(image.height())))
+
+    def test_open_settings_icons_follow_theme_and_selection(self):
+        self.addCleanup(apply_theme, self.app, self.app.styleHints().colorScheme())
+        navigation = SettingsNavigation()
+        self.addCleanup(navigation.deleteLater)
+        navigation.show()
+        navigation.setCurrentRow(1)
+        for scheme in (Qt.ColorScheme.Light, Qt.ColorScheme.Dark):
+            apply_theme(self.app, scheme)
+            self.app.processEvents()
+            self.assertEqual(navigation.currentRow(), 1)
+            for row, key in enumerate(("settings", "display", "weather")):
+                symbol = navigation.item(row).icon()
+                for mode, role in ((QIcon.Normal, QPalette.PlaceholderText), (QIcon.Selected, QPalette.Link)):
+                    color = self.app.palette().color(role).name()
+                    self.assertEqual(symbol.pixmap(18, 18, mode).toImage(),
+                                     icon(key, color).pixmap(18).toImage())
+
     @patch("weather_app.app.set_startup")
-    def test_preferences_tabs_and_login_start(self, set_startup):
+    def test_settings_navigation_and_login_start(self, set_startup):
         def accept():
             dialog = next(w for w in self.app.topLevelWidgets()
                           if isinstance(w, QDialog) and w.objectName() == "preferences")
-            tabs = dialog.findChild(QTabWidget)
-            self.assertEqual([tabs.tabText(i) for i in range(tabs.count())],
-                             ["通用", "天气与推送"])
+            navigation = dialog.findChild(QListWidget, "settingsNavigation")
+            self.assertEqual([navigation.item(i).text() for i in range(navigation.count())],
+                             ["通用", "墨水屏", "天气与推送"])
+            self.assertEqual(navigation.currentRow(), 0)
             launch = dialog.findChild(Switch, "launchAtLogin")
             self.assertIsNotNone(launch)
             launch.click()
@@ -141,6 +195,67 @@ class EditorTests(unittest.TestCase):
         self.w.configure()
         self.assertNotEqual(self.w.config["launch_at_login"], launch)
         set_startup.assert_called_once_with(not launch)
+
+    def test_weather_settings_entry_selects_weather_page(self):
+        def accept():
+            dialog = next(w for w in self.app.topLevelWidgets()
+                          if isinstance(w, QDialog) and w.objectName() == "preferences")
+            navigation = dialog.findChild(QListWidget, "settingsNavigation")
+            self.assertEqual(navigation.currentRow(), 2)
+            dialog.accept()
+
+        QTimer.singleShot(0, accept)
+        self.w.configure("weather")
+
+    @patch("weather_app.app.send_image", return_value="已发送到 HW-75 · 全屏刷新")
+    def test_partial_refresh_settings_and_force(self, send):
+        w = self.w
+
+        def change_option():
+            dialog = self.app.activeModalWidget()
+            dialog.findChild(Switch, "partialRefresh").click()
+            dialog.accept()
+
+        def finish_job():
+            for _ in range(100):
+                QTest.qWait(10)
+                if not w.busy:
+                    break
+            self.assertFalse(w.busy)
+
+        self.assertIsNone(w.refresh_state)
+        self.assertFalse(w.full_refresh.isVisible())
+        w.weather = SAMPLE.copy()
+        QTimer.singleShot(0, change_option)
+        w.configure()
+        self.assertEqual(w.weather, SAMPLE)
+        self.assertTrue(settings(self.root)["partial_refresh"])
+        self.assertTrue(w.full_refresh.isVisible())
+        state = w.refresh_state
+        self.assertIsNotNone(state)
+        w.preview_at(15)
+        self.assertFalse(w.full_refresh.isEnabled())
+        w.run_job("push", force_full=True)
+        send.assert_not_called()
+        w.preview_at(None)
+        w.full_refresh.trigger()
+        finish_job()
+        self.assertEqual(send.call_args.kwargs, {"state": state, "force_full": True})
+        self.assertIn("全屏刷新", w.status.text())
+        w.replace([layer("line")])
+        w.commit()
+        w.toggle()
+        w.background()
+        finish_job()
+        self.assertEqual(send.call_count, 2)
+        self.assertIs(send.call_args.kwargs["state"], state)
+        self.assertFalse(send.call_args.kwargs["force_full"])
+        w.toggle()
+        QTimer.singleShot(0, change_option)
+        w.configure()
+        self.assertIsNone(w.refresh_state)
+        self.assertFalse(w.full_refresh.isVisible())
+        self.assertFalse(settings(self.root)["partial_refresh"])
 
     def test_light_and_dark_themes_switch_without_tinting_display(self):
         hints = self.app.styleHints()
@@ -253,7 +368,7 @@ class EditorTests(unittest.TestCase):
         window.show.assert_called_once()
         execute.assert_called_once()
 
-    @patch("weather_app.app.send_image")
+    @patch("weather_app.app.send_image", return_value="已发送到 HW-75")
     def test_background_uses_saved_layout(self, send):
         w = self.w
         w.replace([layer("line")])
