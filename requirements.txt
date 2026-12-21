@@ -3,3 +3,4 @@ Pillow>=11.3,<13
 requests>=2.32.5,<3
 hidapi>=0.14,<0.17
 PyJWT[crypto]>=2.12,<3
+pyobjc-framework-Cocoa>=10,<14; sys_platform == "darwin"

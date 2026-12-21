@@ -6,7 +6,7 @@
 
 <p align="center">
   <a href="https://github.com/HellSakura/UpdateWeather/releases/latest"><img alt="最新发行版" src="https://img.shields.io/github/v/release/HellSakura/UpdateWeather?style=flat-square&amp;logo=github"></a>
-  <a href="https://github.com/HellSakura/UpdateWeather/actions/workflows/main.yml"><img alt="v2.0.1 构建状态" src="https://img.shields.io/github/actions/workflow/status/HellSakura/UpdateWeather/main.yml?branch=v2.0.1&amp;style=flat-square&amp;logo=githubactions&amp;logoColor=white"></a>
+  <a href="https://github.com/HellSakura/UpdateWeather/actions/workflows/main.yml"><img alt="main 开发版构建状态" src="https://img.shields.io/github/actions/workflow/status/HellSakura/UpdateWeather/main.yml?branch=main&amp;style=flat-square&amp;logo=githubactions&amp;logoColor=white"></a>
   <a href="https://github.com/HellSakura/UpdateWeather/releases"><img alt="历代发行版累计下载量" src="https://img.shields.io/github/downloads/HellSakura/UpdateWeather/total?style=flat-square&amp;color=3857da"></a>
   <a href="https://www.python.org/"><img alt="Python 3.11" src="https://img.shields.io/badge/Python-3.11-3776AB?style=flat-square&amp;logo=python&amp;logoColor=white"></a>
 </p>

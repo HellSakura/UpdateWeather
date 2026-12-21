@@ -1,0 +1,80 @@
+[
+  {
+    "rule": "always",
+    "start": 540,
+    "end": 1080,
+    "mode": "fixed",
+    "group": "",
+    "kind": "date",
+    "x": 4,
+    "y": 24,
+    "w": 120,
+    "h": 14,
+    "visible": true,
+    "invert": false,
+    "aspect": [
+      120,
+      14
+    ]
+  },
+  {
+    "rule": "always",
+    "start": 540,
+    "end": 1080,
+    "mode": "fixed",
+    "group": "",
+    "kind": "clock",
+    "x": 20,
+    "y": 63,
+    "w": 88,
+    "h": 22,
+    "visible": true,
+    "invert": false,
+    "format": "{time}",
+    "aspect": [
+      88,
+      22
+    ],
+    "font": "fusion"
+  },
+  {
+    "rule": "always",
+    "start": 540,
+    "end": 1080,
+    "mode": "fixed",
+    "group": "",
+    "kind": "text",
+    "x": 16,
+    "y": 128,
+    "w": 96,
+    "h": 20,
+    "visible": true,
+    "invert": false,
+    "aspect": [
+      96,
+      20
+    ],
+    "font": "fusion",
+    "text": "今天读十页"
+  },
+  {
+    "rule": "always",
+    "start": 540,
+    "end": 1080,
+    "mode": "fixed",
+    "group": "",
+    "kind": "panel",
+    "x": 4,
+    "y": 215,
+    "w": 120,
+    "h": 78,
+    "visible": true,
+    "invert": false,
+    "panel": "calendar",
+    "text": "记得给花浇水",
+    "aspect": [
+      120,
+      78
+    ]
+  }
+]

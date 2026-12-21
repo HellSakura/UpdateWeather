@@ -8,9 +8,8 @@
 # Windows 请分发整个 dist/WeatherDesk/ 目录，macOS 请分发 dist/WeatherDesk.app。
 #
 # 推送分支与试构建
-#   git push -u origin HEAD
-# 普通分支推送不会触发本工作流。默认分支上需要已有支持 workflow_dispatch 的工作流。
-# 在 Actions 中打开 main.yml 对应的工作流，点击 Run workflow，选择待测分支。
+# 推送 main 会运行跨平台构建检查，作为开发/体验版本，只上传 Artifacts，不创建 Release。
+# 其他分支可在 Actions 中打开 main.yml，点击 Run workflow 并选择待测分支。
 # 手动构建只上传 Artifacts。解压后，预览包文件名包含 preview 和运行序号。
 #
 # 发布正式版本
@@ -27,6 +26,8 @@ name: Weather Desk
 
 on:
   push:
+    branches:
+      - main
     tags:
       - 'v[0-9]+.[0-9]+.[0-9]+'
   workflow_dispatch:

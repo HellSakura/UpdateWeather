@@ -10,8 +10,9 @@ from PySide6.QtCore import QPoint, Qt, QTimer
 from PySide6.QtGui import QColor, QIcon, QPalette
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QDialog, QListWidget, QPushButton
-from weather_app.app import Desk, SettingsNavigation, application, apply_theme, main
+from weather_app.app import Desk, SettingsNavigation, application, apply_theme, main, set_theme_mode
 from weather_app.renderer import ASSETS, SAMPLE, layer, picture, render_display
+from weather_app.quick_panel import QuickPanel
 from weather_app.storage import load_layout, load_layout_library, settings
 from weather_app.style import ICONS, Switch, icon
 
@@ -175,6 +176,35 @@ class EditorTests(unittest.TestCase):
                     color = self.app.palette().color(role).name()
                     self.assertEqual(symbol.pixmap(18, 18, mode).toImage(),
                                      icon(key, color).pixmap(18).toImage())
+
+    def test_quick_panel_reflects_layout_and_timer_state(self):
+        panel = QuickPanel(self.w)
+        self.addCleanup(panel.close)
+        panel.show()
+        self.app.processEvents()
+        self.assertEqual(panel.layout_value.text(), self.w.active_layout_name())
+        self.assertEqual(panel.push_value.text(), "已暂停")
+        self.assertEqual(panel.interval_value.text(), "每 30 分钟")
+        self.w.last_device_status = "已连接"
+        panel.refresh()
+        self.assertEqual(panel.device_value.text(), "已连接")
+        self.assertEqual(panel.timer_button.text(), "开启定时推送")
+        self.assertGreater(panel.grab().size().width(), 300)
+
+    def test_quick_panel_theme_selector(self):
+        original = getattr(self.app, "_appearance_mode", "system")
+        self.addCleanup(set_theme_mode, self.app, original)
+        panel = QuickPanel(self.w)
+        self.addCleanup(panel.close)
+        panel.show()
+        self.app.processEvents()
+        self.assertTrue(panel.appearance_buttons[original].isChecked())
+        panel.appearance_buttons["dark"].click()
+        self.app.processEvents()
+        self.assertEqual(self.app._appearance_mode, "dark")
+        self.assertTrue(panel.appearance_buttons["dark"].isChecked())
+        panel.appearance_buttons["system"].click()
+        self.assertEqual(self.app._appearance_mode, "system")
 
     @patch("weather_app.app.set_startup")
     def test_settings_navigation_and_login_start(self, set_startup):

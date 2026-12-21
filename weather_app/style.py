@@ -16,8 +16,9 @@ ICONS = {
     "send": "upload", "save": "save", "setup": "sliders-horizontal",
     "left": "align-start-vertical", "center": "align-center-vertical", "right": "align-end-vertical",
     "grid": "grid-2x2", "refresh": "refresh-cw", "more": "ellipsis", "panel": "panel-top-close",
-    "play": "play", "pause": "pause", "hidden": "eye-off",
+    "play": "play", "pause": "pause", "power": "power", "hidden": "eye-off",
     "settings": "settings", "display": "monitor", "weather": "cloud-sun",
+    "sun": "sun", "moon": "moon", "system": "monitor",
 }
 
 
@@ -165,6 +166,36 @@ QPushButton#accent:disabled {background:$input_disabled; color:$disabled}
 QLineEdit,QSpinBox,QTimeEdit,QComboBox {min-height:24px; border:1px solid $border; border-radius:8px; background:$input; padding:4px 7px}
 QPushButton:focus, QLineEdit:focus, QSpinBox:focus, QTimeEdit:focus, QListWidget:focus {border:1px solid $focus}
 QDialog#preferences {background:$dialog}
+QDialog#quickPanel {background:transparent}
+QFrame#quickSurface {background:$panel_tint; border:1px solid $border; border-radius:18px}
+QFrame#quickSurface[glass="true"] {background:$glass_tint; border-color:$glass_edge}
+QLabel#quickTitle {font-size:18px; font-weight:700}
+QLabel#quickSubtitle {color:$muted; font-size:11px}
+QFrame#quickCard {background:$card; border:1px solid $border; border-radius:14px}
+QLabel#quickCardTitle {font-size:15px; font-weight:600}
+QLabel#quickCardText {font-size:13px}
+QLabel#quickTemperature {font-size:30px; font-weight:700; color:$accent_text}
+QLabel#quickHint {color:$muted; font-size:11px}
+QLabel#quickMetric {font-size:14px; font-weight:600}
+QFrame#quickTile {background:$surface; border:1px solid $border; border-radius:11px}
+QFrame#quickSurface[glass="true"] QFrame#quickCard,
+QFrame#quickSurface[glass="true"] QFrame#quickTile {background:$glass_card; border-color:$glass_edge}
+QLabel#quickPreview {background:white; border:1px solid $border; border-radius:8px}
+QPushButton#quickLayout {text-align:left; border:1px solid $border; border-radius:9px; background:$surface; padding:5px 9px}
+QPushButton#quickAction {border:1px solid $border; border-radius:9px; background:$surface; padding:7px 9px; min-height:20px}
+QPushButton#quickAction:hover, QPushButton#quickLayout:hover {background:$hover}
+QPushButton#quickWideAction {border:1px solid $border; border-radius:9px; background:$surface; padding:7px 9px; min-height:20px}
+QPushButton#quickWideAction:hover {background:$hover}
+QFrame#quickInlineRow {background:$surface; border:1px solid $border; border-radius:12px}
+QLabel#quickInlineLabel {font-size:13px; font-weight:600}
+QFrame#quickSegment {background:$input; border:1px solid $border; border-radius:10px}
+QPushButton#quickSegmentButton {border:none; border-radius:8px; background:transparent; padding:5px 8px; min-height:20px}
+QPushButton#quickSegmentButton:hover {background:$hover}
+QPushButton#quickSegmentButton:checked {background:$selected; color:$accent_text}
+QFrame#settingsSegment {background:$input; border:1px solid $border; border-radius:10px}
+QPushButton#settingsSegmentButton {border:1px solid transparent; border-radius:8px; background:transparent; padding:7px 10px; min-height:20px}
+QPushButton#settingsSegmentButton:hover {background:$hover}
+QPushButton#settingsSegmentButton:checked {background:$selected; color:$accent_text}
 QWidget#settingsSidebar {background:$paper; border-right:1px solid $border}
 QWidget#settingsContent {background:$dialog}
 QLabel#settingsPageTitle {font-size:23px; font-weight:700}
@@ -220,6 +251,8 @@ QToolTip {background:$tooltip;color:white;padding:5px}
 
 THEMES = {
     "light": {
+        "panel_tint": "#f2f3f5fa", "glass_tint": "#48f3f5fa",
+        "glass_card": "#adffffff", "glass_edge": "#80ffffff",
         "text": "#1f293d", "muted": "#657087", "disabled": "#a6aec0",
         "divider": "#e0e4eb", "paper": "white", "surface": "white", "card": "white",
         "workspace": "#edf0f4", "dots": "#d7dbe3", "switch_off": "#b7c1d2",
@@ -233,6 +266,8 @@ THEMES = {
         "tooltip": "#172139", "sample_text": "#975609", "sample_bg": "#fff2d9",
     },
     "dark": {
+        "panel_tint": "#f21b212c", "glass_tint": "#601b212c",
+        "glass_card": "#99252d39", "glass_edge": "#28ffffff",
         "text": "#e5eaf2", "muted": "#a4afc1", "disabled": "#6f7a8e",
         "divider": "#161b24", "paper": "#202632", "surface": "#252d39", "card": "#222a36",
         "workspace": "#181d27", "dots": "#2b3443", "switch_off": "#56647a",

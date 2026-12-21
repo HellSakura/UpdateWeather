@@ -1,0 +1,381 @@
+[
+  {
+    "rule": "always",
+    "start": 540,
+    "end": 1080,
+    "mode": "fixed",
+    "group": "日期",
+    "kind": "day",
+    "x": 6,
+    "y": 4,
+    "w": 60,
+    "h": 60,
+    "visible": true,
+    "invert": false,
+    "format": "{day}",
+    "aspect": [
+      60,
+      60
+    ],
+    "font": "ark"
+  },
+  {
+    "rule": "always",
+    "start": 540,
+    "end": 1080,
+    "mode": "fixed",
+    "group": "日期",
+    "kind": "year_month",
+    "x": 66,
+    "y": 12,
+    "w": 58,
+    "h": 12,
+    "visible": true,
+    "invert": false,
+    "format": "{year}.{month}",
+    "aspect": [
+      58,
+      12
+    ],
+    "font": "ark"
+  },
+  {
+    "rule": "always",
+    "start": 540,
+    "end": 1080,
+    "mode": "fixed",
+    "group": "日期",
+    "kind": "week",
+    "x": 66,
+    "y": 30,
+    "w": 58,
+    "h": 24,
+    "visible": true,
+    "invert": false,
+    "format": "{weekday}",
+    "aspect": [
+      58,
+      24
+    ],
+    "font": "ark"
+  },
+  {
+    "rule": "always",
+    "start": 540,
+    "end": 1080,
+    "mode": "fixed",
+    "group": "",
+    "kind": "line",
+    "x": 4,
+    "y": 68,
+    "w": 120,
+    "h": 1,
+    "visible": true,
+    "invert": false,
+    "aspect": null
+  },
+  {
+    "rule": "always",
+    "start": 540,
+    "end": 1080,
+    "mode": "fixed",
+    "group": "",
+    "kind": "line",
+    "x": 4,
+    "y": 160,
+    "w": 120,
+    "h": 1,
+    "visible": true,
+    "invert": false,
+    "aspect": null
+  },
+  {
+    "rule": "always",
+    "start": 540,
+    "end": 1080,
+    "mode": "fixed",
+    "group": "",
+    "kind": "line",
+    "x": 4,
+    "y": 211,
+    "w": 120,
+    "h": 1,
+    "visible": true,
+    "invert": false,
+    "aspect": null
+  },
+  {
+    "rule": "always",
+    "start": 540,
+    "end": 1080,
+    "mode": "fixed",
+    "group": "",
+    "kind": "text",
+    "x": 3,
+    "y": 76,
+    "w": 52,
+    "h": 13,
+    "visible": true,
+    "invert": false,
+    "aspect": [
+      52,
+      13
+    ],
+    "font": "ark",
+    "text": "体感温度"
+  },
+  {
+    "rule": "always",
+    "start": 540,
+    "end": 1080,
+    "mode": "fixed",
+    "group": "",
+    "kind": "feels_like",
+    "x": 3,
+    "y": 93,
+    "w": 52,
+    "h": 28,
+    "visible": true,
+    "invert": false,
+    "aspect": [
+      52,
+      28
+    ],
+    "font": "ark"
+  },
+  {
+    "rule": "always",
+    "start": 540,
+    "end": 1080,
+    "mode": "fixed",
+    "group": "",
+    "kind": "text",
+    "x": 3,
+    "y": 126,
+    "w": 52,
+    "h": 13,
+    "visible": true,
+    "invert": false,
+    "aspect": [
+      52,
+      13
+    ],
+    "font": "ark",
+    "text": "高 {temp_max}°"
+  },
+  {
+    "rule": "always",
+    "start": 540,
+    "end": 1080,
+    "mode": "fixed",
+    "group": "",
+    "kind": "text",
+    "x": 3,
+    "y": 142,
+    "w": 52,
+    "h": 13,
+    "visible": true,
+    "invert": false,
+    "aspect": [
+      52,
+      13
+    ],
+    "font": "ark",
+    "text": "低 {temp_min}°"
+  },
+  {
+    "rule": "always",
+    "start": 540,
+    "end": 1080,
+    "mode": "fixed",
+    "group": "",
+    "kind": "primary_icon",
+    "x": 68,
+    "y": 76,
+    "w": 52,
+    "h": 52,
+    "visible": true,
+    "invert": false,
+    "aspect": [
+      52,
+      52
+    ]
+  },
+  {
+    "rule": "always",
+    "start": 540,
+    "end": 1080,
+    "mode": "fixed",
+    "group": "",
+    "kind": "text",
+    "x": 62,
+    "y": 131,
+    "w": 64,
+    "h": 26,
+    "visible": true,
+    "invert": false,
+    "aspect": [
+      64,
+      26
+    ],
+    "font": "fusion",
+    "text": "{phase} {primary}"
+  },
+  {
+    "rule": "always",
+    "start": 540,
+    "end": 1080,
+    "mode": "fixed",
+    "group": "",
+    "kind": "text",
+    "x": 3,
+    "y": 169,
+    "w": 36,
+    "h": 12,
+    "visible": true,
+    "invert": false,
+    "aspect": [
+      36,
+      12
+    ],
+    "font": "fusion",
+    "text": "气温"
+  },
+  {
+    "rule": "always",
+    "start": 540,
+    "end": 1080,
+    "mode": "fixed",
+    "group": "",
+    "kind": "text",
+    "x": 41,
+    "y": 169,
+    "w": 36,
+    "h": 12,
+    "visible": true,
+    "invert": false,
+    "aspect": [
+      36,
+      12
+    ],
+    "font": "fusion",
+    "text": "湿度"
+  },
+  {
+    "rule": "always",
+    "start": 540,
+    "end": 1080,
+    "mode": "fixed",
+    "group": "",
+    "kind": "text",
+    "x": 3,
+    "y": 184,
+    "w": 36,
+    "h": 21,
+    "visible": true,
+    "invert": false,
+    "aspect": [
+      36,
+      21
+    ],
+    "font": "fusion",
+    "text": "{temp_now}°"
+  },
+  {
+    "rule": "always",
+    "start": 540,
+    "end": 1080,
+    "mode": "fixed",
+    "group": "",
+    "kind": "humidity",
+    "x": 41,
+    "y": 184,
+    "w": 36,
+    "h": 21,
+    "visible": true,
+    "invert": false,
+    "aspect": [
+      36,
+      21
+    ],
+    "font": "fusion"
+  },
+  {
+    "rule": "always",
+    "start": 540,
+    "end": 1080,
+    "mode": "fixed",
+    "group": "",
+    "kind": "secondary_icon",
+    "x": 89,
+    "y": 164,
+    "w": 30,
+    "h": 30,
+    "visible": true,
+    "invert": false,
+    "aspect": [
+      30,
+      30
+    ]
+  },
+  {
+    "rule": "always",
+    "start": 540,
+    "end": 1080,
+    "mode": "fixed",
+    "group": "",
+    "kind": "text",
+    "x": 84,
+    "y": 196,
+    "w": 40,
+    "h": 10,
+    "visible": true,
+    "invert": false,
+    "aspect": [
+      40,
+      10
+    ],
+    "font": "fusion",
+    "text": "{next}"
+  },
+  {
+    "rule": "day",
+    "start": 540,
+    "end": 1080,
+    "mode": "fixed",
+    "group": "",
+    "kind": "panel",
+    "x": 4,
+    "y": 215,
+    "w": 120,
+    "h": 78,
+    "visible": true,
+    "invert": false,
+    "panel": "forecast",
+    "text": "记得给花浇水",
+    "aspect": [
+      120,
+      78
+    ]
+  },
+  {
+    "rule": "night",
+    "start": 540,
+    "end": 1080,
+    "mode": "fixed",
+    "group": "",
+    "kind": "panel",
+    "x": 4,
+    "y": 215,
+    "w": 120,
+    "h": 78,
+    "visible": true,
+    "invert": false,
+    "panel": "memo",
+    "text": "明早带伞",
+    "aspect": [
+      120,
+      78
+    ]
+  }
+]

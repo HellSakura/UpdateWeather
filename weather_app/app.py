@@ -7,21 +7,24 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from PySide6.QtCore import QEvent, QObject, QTimer, Signal, Qt, QSize
-from PySide6.QtGui import QIcon, QPalette
+from PySide6.QtGui import QActionGroup, QIcon, QPalette
+from PySide6.QtCore import QSettings
 from PySide6.QtWidgets import (
     QApplication, QDialog, QDialogButtonBox, QFormLayout, QLineEdit, QMenu,
     QMessageBox, QSpinBox, QSystemTrayIcon, QFileDialog, QHBoxLayout, QPushButton, QFrame, QVBoxLayout,
+    QButtonGroup,
     QScrollArea, QWidget, QListWidget, QListWidgetItem, QStackedWidget, QLabel,
 )
 
 from .device import MAX_PARTIALS, RefreshState, send_image
-from .editor import Editor, label, needs_weather
+from .editor import Editor, button, label, needs_weather
 from .renderer import ASSETS, render_display
 from .storage import WEATHER_FIELDS, clean_settings, data_root, settings, save
 from .style import MenuStyle, Switch, icon, set_appearance, set_symbol
 from .weather import fetch_weather
 from .dynamic import clock_now, schedule_key
 from .startup import set_startup
+from .quick_panel import QuickPanel
 
 
 def interval_controls(minutes):
@@ -121,6 +124,11 @@ class Desk(Editor):
         self.full_refresh.triggered.connect(lambda: self.run_job("push", force_full=True))
         self.cancel = threading.Event()
         self.tray = None
+        self.quick_panel = None
+        self.timer_action = None
+        self.appearance_menu = None
+        self.appearance_actions = {}
+        self.last_device_status = "未检测"
         self.timer = QTimer(self)
         self.boundary = None
         self.timer.timeout.connect(self.background)
@@ -144,12 +152,25 @@ class Desk(Editor):
                 tray_icon = QIcon(str(ASSETS / "desk-menu.png"))
                 tray_icon.setIsMask(True)
             self.tray = QSystemTrayIcon(tray_icon, self)
+            # Cocoa opens an attached menu on a primary click, so the menu is
+            # shown manually for secondary clicks on macOS.
             self.menu = QMenu(self)
             self.menu.addAction("打开编辑器", self.restore)
             self.timer_action = self.menu.addAction("开启定时推送", self.toggle)
+            self.appearance_menu = self.menu.addMenu("外观")
+            appearance_group = QActionGroup(self.appearance_menu)
+            appearance_group.setExclusive(True)
+            for mode, title in (("system", "跟随系统"), ("light", "浅色"), ("dark", "深色")):
+                action = self.appearance_menu.addAction(title)
+                action.setCheckable(True)
+                action.triggered.connect(lambda checked=False, mode=mode: self.set_theme_mode(mode))
+                appearance_group.addAction(action)
+                self.appearance_actions[mode] = action
+            self.update_appearance_menu()
             self.menu.addSeparator()
             self.menu.addAction("退出 Weather Desk", self.quit_app)
-            self.tray.setContextMenu(self.menu)
+            if sys.platform != "darwin":
+                self.tray.setContextMenu(self.menu)
             self.tray.setToolTip("Weather Desk")
             self.tray.activated.connect(self.activate_tray)
             self.tray.show()
@@ -168,6 +189,8 @@ class Desk(Editor):
                 self.boundary = key
 
     def restore(self):
+        if self.quick_panel:
+            self.quick_panel.close()
         self.showNormal()
         self.raise_()
         self.activateWindow()
@@ -175,8 +198,28 @@ class Desk(Editor):
         self.tick()
 
     def activate_tray(self, reason):
-        if reason in (QSystemTrayIcon.Trigger, QSystemTrayIcon.DoubleClick):
+        if reason == QSystemTrayIcon.DoubleClick:
             self.restore()
+        elif reason == QSystemTrayIcon.Context and sys.platform == "darwin":
+            geometry = self.tray.geometry()
+            self.menu.popup(geometry.bottomLeft())
+        elif reason == QSystemTrayIcon.Trigger:
+            self.show_quick_panel()
+
+    def show_quick_panel(self):
+        if self.quick_panel and self.quick_panel.isVisible():
+            self.quick_panel.close()
+            return
+        if self.quick_panel is None:
+            self.quick_panel = QuickPanel(self)
+        else:
+            self.quick_panel.refresh()
+        self.quick_panel.adjustSize()
+        self.quick_panel.place_near_tray()
+        self.quick_panel.show()
+        self.quick_panel.raise_()
+        if sys.platform != "darwin":
+            self.quick_panel.activateWindow()
 
     def hide_window(self):
         if self.tray and self.tray.isVisible():
@@ -192,6 +235,8 @@ class Desk(Editor):
             self.hide_window()
 
     def quit_app(self):
+        if self.quick_panel:
+            self.quick_panel.close()
         if self.items != self.committed:
             self.restore()
             reply = QMessageBox.question(self, "退出 Weather Desk", "退出前保存布局吗？",
@@ -292,6 +337,31 @@ class Desk(Editor):
         launch.setChecked(self.config["launch_at_login"])
         preferences.addRow(launch)
         preferences.addRow(label("启动后可从菜单栏或系统托盘重新打开编辑器。", "hint"))
+
+        appearance = card(general, "外观")
+        appearance_hint = label("选择 Weather Desk 的界面明暗模式。", "hint")
+        appearance_hint.setWordWrap(True)
+        appearance.addRow(appearance_hint)
+        appearance_segment = QFrame()
+        appearance_segment.setObjectName("settingsSegment")
+        appearance_row = QHBoxLayout(appearance_segment)
+        appearance_row.setContentsMargins(4, 4, 4, 4)
+        appearance_row.setSpacing(4)
+        appearance_group = QButtonGroup(dialog)
+        appearance_group.setExclusive(True)
+        pending_mode = {"value": getattr(QApplication.instance(), "_appearance_mode", "system")}
+        appearance_buttons = {}
+        for mode, title, symbol in (("system", "跟随系统", "system"),
+                                    ("light", "浅色", "sun"),
+                                    ("dark", "深色", "moon")):
+            control = button(title, lambda mode=mode: pending_mode.update(value=mode),
+                             symbol, f"使用{title}外观", "settingsSegmentButton")
+            control.setCheckable(True)
+            control.setChecked(mode == pending_mode["value"])
+            appearance_group.addButton(control)
+            appearance_buttons[mode] = control
+            appearance_row.addWidget(control, 1)
+        appearance.addRow(appearance_segment)
         general.addStretch(1)
 
         display = card(device, "屏幕刷新")
@@ -360,6 +430,7 @@ class Desk(Editor):
             config["minutes"] = minutes.value()
             config["launch_at_login"] = launch.isChecked()
             config["partial_refresh"] = partial.isChecked()
+            set_theme_mode(QApplication.instance(), pending_mode["value"])
             startup_changed = config["launch_at_login"] != self.config["launch_at_login"]
             try:
                 if startup_changed:
@@ -386,6 +457,14 @@ class Desk(Editor):
             self.update_timer_label()
             self.status.setText("设置已保存")
 
+    def set_theme_mode(self, mode):
+        set_theme_mode(QApplication.instance(), mode)
+
+    def update_appearance_menu(self):
+        mode = getattr(QApplication.instance(), "_appearance_mode", "system")
+        for key, action in self.appearance_actions.items():
+            action.setChecked(key == mode)
+
     def ready(self):
         return all(self.config[k] for k in WEATHER_FIELDS)
 
@@ -394,10 +473,12 @@ class Desk(Editor):
         title = "停止定时推送" if active else "开启定时推送"
         self.auto_button.setText(title)
         set_symbol(self.auto_button, "pause" if active else "play")
-        if self.tray:
+        if self.timer_action:
             self.timer_action.setText(title)
         self.auto_info.setText(("运行中" if active else "已暂停") + f" · 每 {self.config['minutes']} 分钟\n定时推送使用已保存的布局")
         self.timer.setInterval(self.config["minutes"] * 60000)
+        if self.quick_panel and self.quick_panel.isVisible():
+            self.quick_panel.refresh()
 
     def layout_saved(self):
         self.boundary = schedule_key(self.committed, self.weather, clock_now(self.weather))
@@ -492,28 +573,65 @@ class Desk(Editor):
             self.source.setText(f"{data['city']}  {data['text_now']}  {data['temp_now']} °C   ·   {datetime.now():%H:%M} 更新")
             self.source.setToolTip(data["location_id"])
             self.sync()
+        if message.startswith("已发送到") or "画面未变化" in message:
+            self.last_device_status = "已连接"
+        elif "未找到 HW-75" in message or "设备未响应" in message:
+            self.last_device_status = "未连接"
         self.status.setText(message)
         if self.tray:
             self.tray.setToolTip("Weather Desk · " + message)
+        if self.quick_panel and self.quick_panel.isVisible():
+            self.quick_panel.refresh()
 
 
-def apply_theme(app, scheme):
-    set_appearance(app, scheme)
+THEME_MODES = ("system", "light", "dark")
+
+
+def theme_scheme(app):
+    mode = getattr(app, "_appearance_mode", "system")
+    if mode == "dark":
+        return Qt.ColorScheme.Dark
+    if mode == "light":
+        return Qt.ColorScheme.Light
+    return app.styleHints().colorScheme()
+
+
+def apply_theme(app, scheme=None):
+    if scheme is not None:
+        # Explicit calls remain the compatibility API used by tests and plugins.
+        # They represent a direct theme application and resume system tracking.
+        app._appearance_mode = "system"
+    set_appearance(app, scheme if scheme is not None else theme_scheme(app))
     for window in app.topLevelWidgets():
         if isinstance(window, Editor):
             window.update_theme()
+        elif isinstance(window, QuickPanel):
+            window.update_theme()
+
+
+def set_theme_mode(app, mode):
+    mode = mode if mode in THEME_MODES else "system"
+    app._appearance_mode = mode
+    QSettings("HellSakura", "WeatherDesk").setValue("appearance", mode)
+    apply_theme(app)
+    for window in app.topLevelWidgets():
+        if isinstance(window, Desk):
+            window.update_appearance_menu()
 
 
 def application():
     app = QApplication.instance() or QApplication(sys.argv)
     app.setApplicationName("Weather Desk")
+    app.setOrganizationName("HellSakura")
     app.setQuitOnLastWindowClosed(False)
     app.setStyle("Fusion")
 
+    stored = QSettings("HellSakura", "WeatherDesk").value("appearance", "system")
+    app._appearance_mode = stored if stored in THEME_MODES else "system"
     hints = app.styleHints()
-    apply_theme(app, hints.colorScheme())
+    apply_theme(app)
     if not hasattr(app, "_weatherdesk_theme_listener"):
-        listener = lambda scheme: apply_theme(app, scheme)
+        listener = lambda scheme: apply_theme(app, scheme) if app._appearance_mode == "system" else None
         hints.colorSchemeChanged.connect(listener, Qt.QueuedConnection)
         app._weatherdesk_theme_listener = listener
     if not hasattr(app, "menu_style"):
