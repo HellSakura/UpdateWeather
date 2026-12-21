@@ -38,7 +38,10 @@ permissions:
 jobs:
   build:
     name: Build ${{ matrix.target }}
-    if: github.event_name == 'workflow_dispatch' || (github.event.created && !github.event.deleted)
+    # main 的常规推送也需要构建，只有版本标签要求是新建的。
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (!github.event.deleted && (github.ref == 'refs/heads/main' || github.event.created))
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     strategy:
